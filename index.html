@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family</title>
+<meta name="description" content="A classroom guessing game where each student enters their real first name and a made-up first name. The board shows only the made-up names for the class to guess from, and a PIN-locked teacher view shows the key and checks guesses. Flat gray industrial look with hexagon marks. Similar to the party game Celebrity or the Name Game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e3e6e9,#15181b);--panel:light-dark(#f3f4f5,#1e2226);--ink:light-dark(#1c2125,#e3e7ea);--dim:light-dark(#5a636b,#97a1aa);--line:light-dark(#c3c9ce,#323a41);--band:light-dark(#2b3339,#0d1012);--acc:light-dark(#4d6b80,#86a5bb);--ok:light-dark(#2f7350,#6fbf92);--bad:light-dark(#9e3d34,#e0857b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,button,.tag,label,th{font-family:Rajdhani,Barlow,sans-serif}
+h2{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700}
+.hex{display:inline-block;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--acc)}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border:0;border-radius:4px;background:var(--acc);color:#fff;font-weight:700;font-size:18px;cursor:pointer}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.bad,button[data-armed="1"]{background:var(--bad);color:#fff;border:0}
+input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{display:block;font-weight:600;font-size:18px;margin:14px 0 4px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:22px}
+.msg{min-height:24px;margin-top:10px;font-weight:600}.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#e9edf0}
+header .in{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+.logo{display:flex;align-items:center;gap:10px;font:700 30px/1 Rajdhani,sans-serif;letter-spacing:.04em;margin-right:auto}
+.logo .hex{width:26px;height:30px;background:#86a5bb}
+nav{display:flex;gap:4px}
+nav a{color:#c9d2d9;text-decoration:none;font:600 18px Rajdhani,sans-serif;padding:10px 14px;border-radius:4px;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:#3c4750;color:#fff}
+#status{background:var(--bad);color:#fff;padding:12px 16px;font-weight:600;text-align:center}
+</style>
+<header><div class="in">
+  <div class="logo"><span class="hex"></span>Family</div>
+  <nav>
+    <a href="#join" id="n-join">Join</a>
+    <a href="#board" id="n-board">Board</a>
+    <a href="#verify" id="n-verify">Teacher</a>
+  </nav>
+</div></header>
+<div id="status" hidden></div>
+
+<style>
+#v-join .wrap{max-width:560px}
+.done{text-align:center;padding:30px 10px}
+.done .hex{width:70px;height:80px;background:var(--ok);margin-bottom:12px}
+</style>
+<section id="v-join"><div class="wrap">
+  <div class="panel" id="j-panel">
+    <h2>Join the game</h2>
+    <p style="color:var(--dim);margin:0">Pick a made-up name nobody will guess. Keep it secret.</p>
+    <form id="j-form" autocomplete="off">
+      <label for="j-real-sel" id="j-real-lab">Your real first name</label>
+      <select id="j-real-sel"></select>
+      <input id="j-real-txt" type="text" maxlength="30" placeholder="e.g. Campbell" hidden>
+      <label for="j-fake">Your made-up first name</label>
+      <input id="j-fake" type="text" maxlength="30" placeholder="e.g. Aubrey">
+      <button type="submit" style="width:100%;margin-top:18px">Submit</button>
+      <div class="msg" id="j-msg" role="status"></div>
+    </form>
+  </div>
+  <div class="panel done" id="j-done" hidden>
+    <span class="hex"></span>
+    <h2>You're in</h2>
+    <p style="color:var(--dim)">Your name is hidden. Pass the device to the next person.</p>
+    <button id="j-next">Next person</button>
+  </div>
+</div></section>
+
+<style>
+.bhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:18px}
+.count{font:600 22px Rajdhani,sans-serif;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px}
+.tile{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--acc);border-radius:4px;padding:16px 18px;font:600 clamp(24px,2.6vw,38px)/1.1 Rajdhani,sans-serif;overflow-wrap:anywhere}
+.tile .hex{width:16px;height:18px;flex:none}
+.empty{color:var(--dim);font-size:20px;padding:40px 0;text-align:center}
+</style>
+<section id="v-board" hidden><div class="wrap">
+  <div class="bhead"><h2>Made-up names</h2><div class="count" id="b-count"></div></div>
+  <div class="grid" id="b-grid"></div>
+  <div class="empty" id="b-empty">No one has joined yet. Students use the Join tab.</div>
+</div></section>
+
+<style>
+.lock{max-width:420px;margin:30px auto}
+.vgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:800px){.vgrid{grid-template-columns:minmax(0,1fr)}}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row>*{flex:1 1 180px}
+.row>button{flex:0 0 auto}
+.result{margin-top:14px;padding:18px;border-radius:4px;font:700 34px/1 Rajdhani,sans-serif;text-align:center;color:#fff}
+.result.ok{background:var(--ok)}.result.bad{background:var(--bad)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}
+th{font-size:16px;color:var(--dim);font-weight:600}
+td button{min-height:36px;font-size:15px;padding:0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:3px 10px;font-weight:500}
+h3{font-size:24px;margin:0 0 10px}
+.vtop{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;margin-bottom:16px}
+</style>
+<section id="v-verify" hidden><div class="wrap">
+  <div class="panel lock" id="v-locked">
+    <h2>Teacher</h2>
+    <p style="color:var(--dim);margin:0">Real names are behind the PIN. Keep this view off the board.</p>
+    <label for="v-pin">PIN</label>
+    <input id="v-pin" type="password" inputmode="numeric" maxlength="8">
+    <button id="v-unlock" style="width:100%;margin-top:14px">Unlock</button>
+    <div class="msg bad" id="v-lmsg"></div>
+  </div>
+
+  <div id="v-open" hidden>
+    <div class="vtop"><h2 style="margin:0">Teacher view</h2><button class="sec" id="v-lock">Lock</button></div>
+    <div class="vgrid">
+      <div>
+        <div class="panel">
+          <h3>Check a guess</h3>
+          <div class="row">
+            <div><label for="g-fake">Made-up name</label><select id="g-fake"></select></div>
+            <div><label for="g-real">Is it…</label><select id="g-real"></select></div>
+            <button id="g-go">Check</button>
+          </div>
+          <div id="g-res" class="result" hidden></div>
+        </div>
+        <div class="panel" style="margin-top:16px">
+          <h3>Not joined yet <span id="m-n" style="color:var(--dim)"></span></h3>
+          <div class="chips" id="m-list"></div>
+        </div>
+        <div class="panel" style="margin-top:16px">
+          <h3>Settings</h3>
+          <label for="s-roster">Class list (first names, one per line)</label>
+          <textarea id="s-roster" rows="7"></textarea>
+          <div class="row" style="margin-top:10px"><button class="sec" id="s-save">Save class list</button></div>
+          <label for="s-pin">New PIN</label>
+          <div class="row"><input id="s-pin" type="password" inputmode="numeric" maxlength="8"><button class="sec" id="s-pinbtn">Change PIN</button></div>
+          <div class="msg" id="s-msg"></div>
+          <div class="row" style="margin-top:14px"><button class="bad" id="s-reset">Reset game (clear all names)</button></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Answer key <span id="k-n" style="color:var(--dim)"></span></h3>
+        <table><thead><tr><th>Made-up</th><th>Real</th><th></th></tr></thead><tbody id="k-body"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean=s=>String(s||'').trim().replace(/\s+/g,' ');
+const key=s=>clean(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
+const low=s=>clean(s).toLowerCase();
+const abc=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'});
+let db=null,players=[],cfg={pin:'1234',roster:[]},cfgReady=false,unlocked=false,rosterDirty=false;
+
+const views=['join','board','verify'];
+function route(){const h=location.hash.slice(1),v=views.includes(h)?h:'join';views.forEach(x=>{$('v-'+x).hidden=x!==v;$('n-'+x).setAttribute('aria-current',x===v?'page':'false')});if(v!=='verify')lock()}
+addEventListener('hashchange',route);route();
+
+function status(t){$('status').hidden=!t;$('status').textContent=t||''}
+function msg(id,t,cls){const m=$(id);m.textContent=t;m.className='msg '+(cls||'')}
+function arm(btn,fn){if(btn.dataset.armed==='1'){btn.dataset.armed='';btn.textContent=btn.dataset.label;fn();return}btn.dataset.label=btn.textContent;btn.dataset.armed='1';btn.textContent='Tap again to confirm';setTimeout(()=>{if(btn.dataset.armed==='1'){btn.dataset.armed='';btn.textContent=btn.dataset.label}},4000)}
+function opts(sel,list,placeholder){const v=sel.value;sel.innerHTML=`<option value="">${esc(placeholder)}</option>`+list.map(n=>`<option>${esc(n)}</option>`).join('');if(list.includes(v))sel.value=v}
+
+/* JOIN */
+function renderJoin(){
+  const taken=new Set(players.map(p=>p.id));
+  const useList=cfg.roster.length>0;
+  $('j-real-sel').hidden=!useList;$('j-real-txt').hidden=useList;
+  $('j-real-lab').htmlFor=useList?'j-real-sel':'j-real-txt';
+  if(useList)opts($('j-real-sel'),cfg.roster.filter(n=>!taken.has(key(n))).sort(abc),'Choose your name');
+}
+$('j-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!db)return msg('j-msg','Game data isn’t connected. Check the internet connection.','bad');
+  const real=clean(cfg.roster.length?$('j-real-sel').value:$('j-real-txt').value),fake=clean($('j-fake').value);
+  if(!real)return msg('j-msg','Choose your real name.','bad');
+  if(!fake)return msg('j-msg','Type a made-up name.','bad');
+  if(low(fake)===low(real))return msg('j-msg','Your made-up name can’t be your real name.','bad');
+  if(players.some(p=>p.id===key(real)))return msg('j-msg',real+' already joined. Ask your teacher if that’s wrong.','bad');
+  if(players.some(p=>low(p.fake)===low(fake)))return msg('j-msg','Someone already picked that made-up name. Try another.','bad');
+  if(cfg.roster.some(n=>low(n)===low(fake))||players.some(p=>low(p.real)===low(fake)))return msg('j-msg','That’s a real name in our class. Pick something else.','bad');
+  try{
+    const r=await db.child('players/'+key(real)).transaction(cur=>cur?undefined:{id:key(real),real,fake,t:Date.now()});
+    if(!r.committed)return msg('j-msg',real+' already joined. Ask your teacher if that’s wrong.','bad');
+    $('j-form').reset();msg('j-msg','');$('j-panel').hidden=true;$('j-done').hidden=false;
+  }catch(err){msg('j-msg','Couldn’t save. Check the connection and try again.','bad')}
+});
+$('j-next').addEventListener('click',()=>{$('j-done').hidden=true;$('j-panel').hidden=false;renderJoin()});
+
+/* BOARD */
+function renderBoard(){
+  const list=players.map(p=>p.fake).sort(abc);
+  $('b-grid').innerHTML=list.map(n=>`<div class="tile"><span class="hex"></span>${esc(n)}</div>`).join('');
+  $('b-empty').hidden=list.length>0;
+  $('b-count').textContent=cfg.roster.length?`${list.length} of ${cfg.roster.length} joined`:`${list.length} joined`;
+}
+
+/* TEACHER */
+function lock(){unlocked=false;$('v-open').hidden=true;$('v-locked').hidden=false;$('v-pin').value='';$('g-res').hidden=true}
+function tryUnlock(){if($('v-pin').value===String(cfg.pin||'1234')){unlocked=true;$('v-locked').hidden=true;$('v-open').hidden=false;$('v-lmsg').textContent='';renderVerify()}else $('v-lmsg').textContent='Wrong PIN.'}
+$('v-unlock').addEventListener('click',tryUnlock);
+$('v-pin').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock()});
+$('v-lock').addEventListener('click',lock);
+
+function renderVerify(){
+  if(!unlocked)return;
+  const byFake=[...players].sort((a,b)=>abc(a.fake,b.fake));
+  opts($('g-fake'),byFake.map(p=>p.fake),'Made-up name');
+  opts($('g-real'),players.map(p=>p.real).sort(abc),'Real name');
+  $('k-n').textContent=`(${players.length})`;
+  $('k-body').innerHTML=byFake.map(p=>`<tr><td><strong>${esc(p.fake)}</strong></td><td>${esc(p.real)}</td><td style="text-align:right"><button class="sec" data-del="${esc(p.id)}">Remove</button></td></tr>`).join('')||'<tr><td colspan="3" style="color:var(--dim)">No one yet.</td></tr>';
+  const taken=new Set(players.map(p=>p.id)),miss=cfg.roster.filter(n=>!taken.has(key(n))).sort(abc);
+  $('m-n').textContent=cfg.roster.length?`(${miss.length})`:'';
+  $('m-list').innerHTML=cfg.roster.length?(miss.map(n=>`<span class="chip">${esc(n)}</span>`).join('')||'<span style="color:var(--ok);font-weight:600">Everyone is in.</span>'):'<span style="color:var(--dim)">Add a class list in Settings to track this.</span>';
+  if(!rosterDirty&&document.activeElement!==$('s-roster'))$('s-roster').value=cfg.roster.join('\n');
+}
+$('g-go').addEventListener('click',()=>{
+  const f=$('g-fake').value,r=$('g-real').value,res=$('g-res');
+  if(!f||!r){res.hidden=true;return}
+  const p=players.find(x=>x.fake===f),ok=p&&p.real===r;
+  res.hidden=false;res.className='result '+(ok?'ok':'bad');res.textContent=ok?`Correct — ${f} is ${r}`:'Wrong guess';
+});
+['g-fake','g-real'].forEach(id=>$(id).addEventListener('change',()=>$('g-res').hidden=true));
+$('k-body').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b)arm(b,()=>db.child('players/'+b.dataset.del).remove())});
+
+async function saveCfg(next,okText){
+  if(!db||!cfgReady)return msg('s-msg','Still loading settings. Try again in a moment.','bad');
+  try{await db.child('config').set({pin:String(cfg.pin||'1234'),roster:cfg.roster,...next});msg('s-msg',okText,'ok')}catch(e){msg('s-msg','Couldn’t save settings.','bad')}
+}
+$('s-roster').addEventListener('input',()=>rosterDirty=true);
+$('s-save').addEventListener('click',async()=>{
+  const seen=new Set(),list=$('s-roster').value.split('\n').map(clean).filter(n=>n&&!seen.has(low(n))&&seen.add(low(n)));
+  await saveCfg({roster:list},`Class list saved (${list.length} names).`);rosterDirty=false;
+});
+$('s-pinbtn').addEventListener('click',()=>{const p=clean($('s-pin').value);if(p.length<4)return msg('s-msg','Use at least 4 characters.','bad');saveCfg({pin:p},'PIN changed.');$('s-pin').value=''});
+$('s-reset').addEventListener('click',e=>arm(e.currentTarget,async()=>{for(const p of [...players]){try{await db.child('players/'+p.id).remove()}catch(err){}}msg('s-msg','Game reset. All names cleared.','ok')}));
+
+function renderAll(){renderJoin();renderBoard();renderVerify()}
+renderAll();
+
+/* DATA */
+const timer=setTimeout(()=>status('Can’t reach the game data. Check the internet connection, then reload.'),10000);
+try{
+  if(!window.FIREBASE_CONFIG||!FIREBASE_CONFIG.databaseURL)throw 0;
+  firebase.initializeApp(FIREBASE_CONFIG);
+  db=firebase.database().ref('family');
+  db.child('players').on('value',s=>{clearTimeout(timer);status('');players=Object.entries(s.val()||{}).map(([k,x])=>({id:x.id||k,real:x.real||'',fake:x.fake||''})).filter(p=>p.real&&p.fake);renderAll()},()=>status('Couldn’t load players. Check the Firebase database rules.'));
+  db.child('config').on('value',s=>{const x=s.val();if(x)cfg={pin:x.pin||'1234',roster:Array.isArray(x.roster)?x.roster:[]};cfgReady=true;renderAll()});
+}catch(e){clearTimeout(timer);status('Firebase isn’t set up yet. Add your config to config.js.')}
+}
+</script>
+
+</body>
+</html>

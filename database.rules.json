@@ -1,0 +1,9 @@
+{
+  "rules": {
+    "family": {
+      ".read": true,
+      "players": { "$id": { ".write": true, ".validate": "!newData.exists() || (newData.hasChildren(['real','fake']) && newData.child('fake').val().length <= 30)" } },
+      "config": { ".write": true }
+    }
+  }
+}
