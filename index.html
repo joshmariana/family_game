@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Family</title>
-<meta name="description" content="A classroom guessing game where each student enters their real first name and a made-up first name. The board shows only the made-up names for the class to guess from, and a PIN-locked teacher view shows the key and checks guesses. Flat gray industrial look with hexagon marks. Similar to the party game Celebrity or the Name Game.">
+<meta name="description" content="A classroom guessing game where each student enters their real first name and a made-up first name. The board shows only the made-up names for the class to guess from, and a PIN-locked Mr. Mariana view shows the key and checks guesses. Flat gray industrial look with hexagon marks. Similar to the party game Celebrity or the Name Game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -193,12 +193,12 @@ $('j-form').addEventListener('submit',async e=>{
   if(!real)return msg('j-msg','Choose your real name.','bad');
   if(!fake)return msg('j-msg','Type a made-up name.','bad');
   if(low(fake)===low(real))return msg('j-msg','Your made-up name can’t be your real name.','bad');
-  if(players.some(p=>p.id===key(real)))return msg('j-msg',real+' already joined. Ask your teacher if that’s wrong.','bad');
+  if(players.some(p=>p.id===key(real)))return msg('j-msg',real+' already joined. Ask Mr. Mariana if that’s wrong.','bad');
   if(players.some(p=>low(p.fake)===low(fake)))return msg('j-msg','Someone already picked that made-up name. Try another.','bad');
   if(cfg.roster.some(n=>low(n)===low(fake))||players.some(p=>low(p.real)===low(fake)))return msg('j-msg','That’s a real name in our class. Pick something else.','bad');
   try{
     const r=await db.child('players/'+key(real)).transaction(cur=>cur?undefined:{id:key(real),real,fake,t:Date.now()});
-    if(!r.committed)return msg('j-msg',real+' already joined. Ask your teacher if that’s wrong.','bad');
+    if(!r.committed)return msg('j-msg',real+' already joined. Ask Mr. Mariana if that’s wrong.','bad');
     $('j-form').reset();msg('j-msg','');$('j-panel').hidden=true;$('j-done').hidden=false;
   }catch(err){msg('j-msg','Couldn’t save. Check the connection and try again.','bad')}
 });
