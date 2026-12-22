@@ -94,9 +94,12 @@ nav a[aria-current=page]{background:#3c4750;color:#fff}
 .fam-b{display:flex;flex-wrap:wrap;gap:8px;padding:14px}
 .ftag{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:4px;background:color-mix(in srgb,var(--c) 16%,var(--panel));border:1px solid color-mix(in srgb,var(--c) 45%,transparent);font:600 clamp(20px,1.9vw,28px)/1.1 Rajdhani,sans-serif;overflow-wrap:anywhere}
 .ftag .hex{width:12px;height:14px;background:var(--c);flex:none}
+.turn{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;background:var(--band);color:#e9edf0;border-radius:6px;padding:14px 20px;margin-bottom:20px;font:700 clamp(30px,4vw,54px)/1.1 Rajdhani,sans-serif}
+.turn small{font:600 clamp(20px,2.2vw,30px)/1.1 Rajdhani,sans-serif;color:#b4c0c9}
 .fam-q{color:var(--dim);font:600 18px Rajdhani,sans-serif;padding:6px 4px}
 </style>
 <section id="v-board" hidden><div class="wrap">
+  <div class="turn" id="b-turn" hidden></div>
   <div class="fams" id="b-fams"></div>
   <div class="bhead"><h2 id="b-title">Made-up names</h2><div class="count" id="b-count"></div></div>
   <div class="grid" id="b-grid"></div>
@@ -110,7 +113,9 @@ nav a[aria-current=page]{background:#3c4750;color:#fff}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .row>*{flex:1 1 180px}
 .row>button{flex:0 0 auto}
-.result{margin-top:14px;padding:18px;border-radius:4px;font:700 34px/1 Rajdhani,sans-serif;text-align:center;color:#fff}
+.result small{display:block;margin-top:8px;font:600 19px/1.25 Barlow,sans-serif}
+.lead{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:3px;background:var(--acc);color:#fff;font:600 13px Rajdhani,sans-serif}
+.result{margin-top:14px;padding:18px;border-radius:4px;font:700 30px/1.1 Rajdhani,sans-serif;text-align:center;color:#fff}
 .result.ok{background:var(--ok)}.result.bad{background:var(--bad)}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}
@@ -122,6 +127,7 @@ h3{font-size:24px;margin:0 0 10px}
 td select{min-height:38px;padding:4px 6px;font-size:15px;width:auto;border-left:6px solid var(--c,var(--line))}
 td label.rv{display:flex;align-items:center;gap:4px;margin:4px 0 0;font:500 13px Barlow,sans-serif;color:var(--dim)}
 td label.rv input{width:18px;min-height:18px}
+@media(max-width:800px){.vgrid>.panel{padding:18px 12px;overflow-x:auto}th,td{padding:9px 4px}td select{max-width:112px}td button{padding:0 8px}.lead{margin-left:0;display:table}}
 .vtop{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;margin-bottom:16px}
 </style>
 <section id="v-verify" hidden><div class="wrap">
@@ -139,18 +145,17 @@ td label.rv input{width:18px;min-height:18px}
         <div class="panel">
           <h3>Check a guess</h3>
           <div class="row">
+            <div><label for="g-by">Whose turn</label><select id="g-by"></select></div>
+            <button class="sec" id="g-skip">Skip</button>
+          </div>
+          <p id="g-info" style="color:var(--dim);margin:8px 0 0"></p>
+          <div class="row">
             <div><label for="g-fake">Made-up name</label><select id="g-fake"></select></div>
             <div><label for="g-real">Is it…</label><select id="g-real"></select></div>
             <button id="g-go">Check</button>
           </div>
-          <div id="g-res" class="result" hidden></div>
-          <div id="g-cap" hidden>
-            <div class="row" style="margin-top:12px">
-              <div><label for="g-by">Who guessed?</label><select id="g-by"></select></div>
-              <button id="g-move">Join their family</button>
-            </div>
-            <label style="display:flex;gap:8px;align-items:center;font-size:17px;font-weight:500"><input type="checkbox" id="g-whole" style="width:22px;min-height:22px"> Bring their whole family too</label>
-          </div>
+          <div id="g-res" class="result" role="status" hidden></div>
+          <button class="sec" id="g-undo" style="width:100%;margin-top:10px" hidden>Undo last turn</button>
         </div>
         <div class="panel" style="margin-top:16px">
           <h3>Not joined yet <span id="m-n" style="color:var(--dim)"></span></h3>
@@ -158,7 +163,7 @@ td label.rv input{width:18px;min-height:18px}
         </div>
         <div class="panel" style="margin-top:16px">
           <h3>Settings</h3>
-          <label for="s-roster">Class list (first names, one per line)</label>
+          <label for="s-roster">Class list in turn order (first names, one per line)</label>
           <textarea id="s-roster" rows="7"></textarea>
           <div class="row" style="margin-top:10px"><button class="sec" id="s-save">Save class list</button></div>
           <div class="msg" id="s-msg"></div>
@@ -168,6 +173,7 @@ td label.rv input{width:18px;min-height:18px}
       </div>
       <div class="panel">
         <h3>Answer key <span id="k-n" style="color:var(--dim)"></span></h3>
+        <p id="k-warn" style="color:var(--bad);font-weight:600;margin:0 0 8px" hidden></p>
         <table><thead><tr><th>Made-up</th><th>Real</th><th>Family</th><th></th></tr></thead><tbody id="k-body"></tbody></table>
       </div>
     </div>
@@ -189,27 +195,43 @@ const abc=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'});
 const FAM=[['red','Red','#b5483d'],['blue','Blue','#3f6fa8'],['green','Green','#4f8a4b'],['gold','Gold','#b8901f'],['purple','Purple','#7a5aa6'],['orange','Orange','#c96a24'],['teal','Teal','#2b8583'],['pink','Pink','#b04f7c'],['brown','Brown','#86643f'],['slate','Slate','#56616c']];
 const famOf=id=>FAM.find(f=>f[0]===id);
 const byId=id=>players.find(p=>p.id===id);
-let db=null,auth=null,names={},fams={},count=0,players=[],cfg={roster:[]},rosterReady=false,unlocked=false,rosterDirty=false,subs=[];
+let db=null,auth=null,names={},fams={},count=0,players=[],cfg={roster:[]},rosterReady=false,unlocked=false,rosterDirty=false,subs=[],classList=[];
 
 const views=['join','board','verify'];
-function route(){const h=location.hash.slice(1),v=views.includes(h)?h:'join';views.forEach(x=>{$('v-'+x).hidden=x!==v;$('n-'+x).setAttribute('aria-current',x===v?'page':'false')});$('v-open').hidden=v!=='verify'||!unlocked;$('g-res').hidden=true;$('g-cap').hidden=true}
+function route(){const h=location.hash.slice(1),v=views.includes(h)?h:'join';views.forEach(x=>{$('v-'+x).hidden=x!==v;$('n-'+x).setAttribute('aria-current',x===v?'page':'false')});$('v-open').hidden=v!=='verify'||!unlocked;$('g-res').hidden=true}
 addEventListener('hashchange',route);route();
 
 function status(t){$('status').hidden=!t;$('status').textContent=t||''}
 function msg(id,t,cls){const m=$(id);m.textContent=t;m.className='msg '+(cls||'')}
 function arm(btn,fn){if(btn.dataset.armed==='1'){btn.dataset.armed='';btn.textContent=btn.dataset.label;fn();return}btn.dataset.label=btn.textContent;btn.dataset.armed='1';btn.textContent='Tap again to confirm';setTimeout(()=>{if(btn.dataset.armed==='1'){btn.dataset.armed='';btn.textContent=btn.dataset.label}},4000)}
-/* Saves player changes and rebuilds the public family board, which never includes real names. */
-function commit(up){
+const nameOf=id=>classList.find(n=>key(n)===id)||(byId(id)||{}).real||id;
+/* TURNS: go around in class-list order, skipping anyone who hasn't joined. */
+const orderNow=()=>{const o=Object.values((fams.turn||{}).order||{}),has=new Set(cfg.roster.map(key));const k=o.filter(id=>has.has(id));return k.concat([...has].filter(id=>!k.includes(id)))};
+function after(id,list,order){const all=order.concat(list.map(p=>p.id).filter(x=>!order.includes(x))),i=all.indexOf(id);
+  for(let k=1;k<=all.length;k++){const c=all[(i+k)%all.length];if(c!==id&&list.some(p=>p.id===c))return c}
+  return list.some(p=>p.id===id)?id:null}
+function turnState(list,now,order=orderNow()){
+  const t={order};if(!now)return t;
+  if(!list.some(p=>p.id===now))now=after(now,list,order);
+  if(!now)return t;
+  t.now=now;const nx=after(now,list,order);if(nx&&nx!==now)t.next=nx;
+  if(list.length>1&&famOf(list[0].fam)&&list.every(p=>p.fam===list[0].fam)&&list.filter(p=>!p.cap).length===1)t.over=list[0].fam;
+  return t}
+/* Saves player changes and rebuilds the public board, which never says who picked which name. */
+let undo=null;
+function commit(up,now=(fams.turn||{}).now,keep){
+  if(!keep)undo=null;
   const next=new Map(players.map(p=>[p.id,{...p}]));
-  for(const [path,v] of Object.entries(up)){const m=path.match(/^secret\/([^/]+)(?:\/(fam|cap))?$/);if(!m)continue;if(!m[2]){if(v===null)next.delete(m[1])}else if(next.has(m[1]))next.get(m[1])[m[2]]=v}
-  const pub={};next.forEach(p=>{if(!famOf(p.fam))return;const f=pub[p.fam]=pub[p.fam]||{n:0,shown:{}};f.n++;if(p.cap)f.shown[p.fk]=true});
+  for(const [path,v] of Object.entries(up)){const m=path.match(/^secret\/([^/]+)(?:\/(fam|cap))?$/);if(!m)continue;if(!m[2]){if(v===null)next.delete(m[1])}else if(next.has(m[1]))next.get(m[1])[m[2]]=v||''}
+  const pub={},list=[...next.values()];list.forEach(p=>{if(!famOf(p.fam))return;const f=pub[p.fam]=pub[p.fam]||{n:0,shown:{}};f.n++;if(p.cap)f.shown[p.fk]=true});
+  pub.turn=turnState(list,now);
   return db.update({...up,fams:pub});
 }
+function play(up,now){const old={now:(fams.turn||{}).now||null,p:players.map(p=>[p.id,p.fam,p.cap])};return commit(up,now,true).then(()=>{undo=old;renderVerify()})}
 function removal(p){return{['secret/'+p.id]:null,['links/'+p.fk]:null,['names/'+p.fk]:null}}
 function opts(sel,list,placeholder){const v=sel.value;sel.innerHTML=`<option value="">${esc(placeholder)}</option>`+list.map(n=>`<option>${esc(n)}</option>`).join('');if(list.includes(v))sel.value=v}
 
 /* JOIN */
-let classList=[];
 function renderJoin(){
   const useList=classList.length>0;
   $('j-real-sel').hidden=!useList;$('j-real-txt').hidden=useList;
@@ -244,8 +266,11 @@ function renderBoard(){
   const all=Object.entries(names),shown=new Set();
   const groups=FAM.map(f=>({f,g:fams[f[0]]})).filter(x=>x.g&&(x.g.n>1||x.g.shown));
   $('b-fams').innerHTML=groups.map(({f,g})=>{const ks=Object.keys(g.shown||{}).filter(k=>names[k]),hidden=g.n-ks.length;ks.forEach(k=>shown.add(k));
-    return `<div class="fam" style="--c:${f[2]}"><div class="fam-h">${f[1]} family<small>${g.n} member${g.n===1?'':'s'}</small></div><div class="fam-b">${ks.map(k=>names[k]).sort(abc).map(n=>`<span class="ftag"><span class="hex"></span>${esc(n)}</span>`).join('')}${hidden>0?`<span class="fam-q">+ ${hidden} still a mystery</span>`:''}</div></div>`}).join('');
+    return `<div class="fam" style="--c:${f[2]}"><div class="fam-h">${f[1]} family<small>${g.n} member${g.n===1?'':'s'}</small></div><div class="fam-b">${ks.map(k=>names[k]).sort(abc).map(n=>`<span class="ftag"><span class="hex"></span>${esc(n)}</span>`).join('')}${hidden>0?`<span class="fam-q">${hidden===1?'Leader still secret':'+ '+hidden+' still a mystery'}</span>`:''}</div></div>`}).join('');
   $('b-fams').hidden=!groups.length;
+  const t=fams.turn||{};
+  $('b-turn').hidden=!t.now;
+  $('b-turn').innerHTML=t.over?`<span>${esc((famOf(t.over)||['',''])[1])} family wins!</span>`:`<span>Up now: ${esc(nameOf(t.now))}</span>${t.next?`<small>Next: ${esc(nameOf(t.next))}</small>`:''}`;
   $('b-title').textContent=groups.length?'Still a mystery':'Made-up names';
   $('b-grid').innerHTML=all.filter(([k])=>!shown.has(k)).map(x=>x[1]).sort(abc).map(n=>`<div class="tile"><span class="hex"></span>${esc(n)}</div>`).join('');
   $('b-empty').hidden=all.length>0;
@@ -253,14 +278,17 @@ function renderBoard(){
 }
 
 /* TEACHER */
-function lock(){unlocked=false;subs.forEach(f=>f());subs=[];players=[];cfg={roster:[]};rosterReady=false;rosterDirty=false;
+function lock(){unlocked=false;undo=null;subs.forEach(f=>f());subs=[];players=[];cfg={roster:[]};rosterReady=false;rosterDirty=false;
   ['k-body','m-list','g-fake','g-real','g-by'].forEach(id=>$(id).innerHTML='');$('s-roster').value='';
-  $('v-open').hidden=true;$('v-locked').hidden=false;$('g-res').hidden=true;$('g-cap').hidden=true}
+  $('v-open').hidden=true;$('v-locked').hidden=false;$('g-res').hidden=true}
 function listen(path,fn){const ref=db.child(path),cb=ref.on('value',s=>fn(s.val()||{}),denied);subs.push(()=>ref.off('value',cb))}
 function denied(){if(!subs.length)return;const who=auth.currentUser&&auth.currentUser.email;lock();$('v-lmsg').textContent=`${who||'This account'} can’t run the game. Use the right Google account, or check the database rules.`;auth.signOut()}
+/* Keeps "next up" right when someone joins mid-game. */
+let syncT;
+function sync(){const t=fams.turn||{};if(!unlocked||busy||!t.now)return;const n=turnState(players,t.now);if(n.now!==t.now||n.next!==t.next||n.over!==t.over)db.update({'fams/turn':n}).catch(()=>{})}
 function open_(){
   $('v-lmsg').textContent='';
-  listen('secret',v=>{unlocked=true;$('v-locked').hidden=true;$('v-open').hidden=location.hash!=='#verify';players=Object.entries(v).map(([id,x])=>({id,real:x.real,fake:x.fake,fk:x.fk,fam:x.fam||'',cap:!!x.cap}));renderVerify()});
+  listen('secret',v=>{unlocked=true;$('v-locked').hidden=true;$('v-open').hidden=location.hash!=='#verify';players=Object.entries(v).map(([id,x])=>({id,real:x.real,fake:x.fake,fk:x.fk,fam:x.fam||'',cap:!!x.cap}));renderVerify();clearTimeout(syncT);syncT=setTimeout(sync,800)});
   listen('roster',v=>{cfg.roster=Object.values(v).sort(abc);rosterReady=true;renderVerify()});
 }
 $('v-unlock').addEventListener('click',()=>{
@@ -272,36 +300,59 @@ $('v-lock').addEventListener('click',()=>{lock();auth.signOut()});
 
 function renderVerify(){
   if(!unlocked)return;
-  const byFake=[...players].sort((a,b)=>abc(a.fake,b.fake));
-  opts($('g-fake'),byFake.map(p=>p.fake),'Made-up name');
-  opts($('g-real'),players.map(p=>p.real).sort(abc),'Real name');
+  const byFake=[...players].sort((a,b)=>abc(a.fake,b.fake)),t=fams.turn||{},g=byId(t.now),size=f=>players.filter(p=>p.fam===f).length;
+  const isLead=p=>!p.cap&&famOf(p.fam)&&size(p.fam)>1;
+  const open=g&&!t.over?players.filter(p=>!p.cap&&p.id!==g.id&&!(famOf(g.fam)&&p.fam===g.fam)):[];
+  const seats=orderNow().filter(byId).map(id=>byId(id).real).concat(players.filter(p=>!orderNow().includes(p.id)).map(p=>p.real));
+  opts($('g-by'),seats,'Not started');$('g-by').value=g?g.real:'';
+  $('g-skip').textContent=g?'Skip':'Start';$('g-skip').disabled=!players.length||!!t.over;
+  opts($('g-fake'),open.map(p=>p.fake).sort(abc),'Made-up name');
+  opts($('g-real'),open.map(p=>p.real).sort(abc),'Real name');
+  $('g-go').disabled=!open.length;$('g-undo').hidden=!undo;
+  const champ=t.over&&players.find(p=>!p.cap);
+  $('g-info').textContent=t.over?`Game over. ${champ?champ.real+' ('+champ.fake+') was never guessed and wins with the '+famOf(t.over)[1]+' family.':''}`:g?`${famOf(g.fam)?famOf(g.fam)[1]+' family':'On their own'}${t.next?' · Next: '+nameOf(t.next):''}`:'Tap Start when everyone has joined.';
+  const broken=FAM.filter(f=>size(f[0])>0&&!players.some(p=>p.fam===f[0]&&!p.cap)),two=FAM.filter(f=>players.filter(p=>p.fam===f[0]&&!p.cap).length>1);
+  $('k-warn').hidden=!broken.length&&!two.length;
+  $('k-warn').textContent=[broken.length?`No secret leader: ${broken.map(f=>f[1]).join(', ')}. Move its members to another family below.`:'',two.length?`More than one secret name: ${two.map(f=>f[1]).join(', ')}. Mark everyone but the leader as Revealed.`:''].join(' ').trim();
   $('k-n').textContent=`(${players.length})`;
-  $('k-body').innerHTML=byFake.map(p=>{const f=famOf(p.fam);return `<tr><td><strong>${esc(p.fake)}</strong></td><td>${esc(p.real)}</td><td><select data-fam="${esc(p.id)}" aria-label="Family for ${esc(p.real)}"${f?` style="--c:${f[2]}"`:''}><option value="">On their own</option>${FAM.map(x=>`<option value="${x[0]}"${x[0]===p.fam?' selected':''}>${x[1]}</option>`).join('')}</select><label class="rv"><input type="checkbox" data-cap="${esc(p.id)}"${p.cap?' checked':''}> Revealed</label></td><td style="text-align:right"><button class="sec" data-del="${esc(p.id)}">Remove</button></td></tr>`}).join('')||'<tr><td colspan="4" style="color:var(--dim)">No one yet.</td></tr>';
-  opts($('g-by'),players.map(p=>p.real).sort(abc),'Choose the guesser');
+  $('k-body').innerHTML=byFake.map(p=>{const f=famOf(p.fam);return `<tr><td><strong>${esc(p.fake)}</strong></td><td>${esc(p.real)}${isLead(p)?'<span class="lead">Leader</span>':''}</td><td><select data-fam="${esc(p.id)}" aria-label="Family for ${esc(p.real)}"${f?` style="--c:${f[2]}"`:''}><option value="">On their own</option>${FAM.map(x=>`<option value="${x[0]}"${x[0]===p.fam?' selected':''}>${x[1]}</option>`).join('')}</select><label class="rv"><input type="checkbox" data-cap="${esc(p.id)}"${p.cap?' checked':''}> Revealed</label></td><td style="text-align:right"><button class="sec" data-del="${esc(p.id)}">Remove</button></td></tr>`}).join('')||'<tr><td colspan="4" style="color:var(--dim)">No one yet.</td></tr>';
   const taken=new Set(players.map(p=>p.id)),miss=cfg.roster.filter(n=>!taken.has(key(n))).sort(abc);
   $('m-n').textContent=cfg.roster.length?`(${miss.length})`:'';
   $('m-list').innerHTML=cfg.roster.length?(miss.map(n=>`<span class="chip">${esc(n)}</span>`).join('')||'<span style="color:var(--ok);font-weight:600">Everyone is in.</span>'):'<span style="color:var(--dim)">Add a class list in Settings to track this.</span>';
-  if(!rosterDirty&&document.activeElement!==$('s-roster'))$('s-roster').value=cfg.roster.join('\n');
+  if(!rosterDirty&&document.activeElement!==$('s-roster'))$('s-roster').value=orderNow().map(id=>cfg.roster.find(n=>key(n)===id)).join('\n');
 }
-$('g-go').addEventListener('click',()=>{
-  const f=$('g-fake').value,r=$('g-real').value,res=$('g-res');
-  if(!f||!r){res.hidden=true;return}
-  const p=players.find(x=>x.fake===f),ok=p&&p.real===r;
-  res.hidden=false;res.className='result '+(ok?'ok':'bad');res.textContent=ok?`Correct — ${f} is ${r}`:'Wrong guess';
-  $('g-cap').hidden=!ok;$('g-whole').checked=false;
-});
-['g-fake','g-real'].forEach(id=>$(id).addEventListener('change',()=>{$('g-res').hidden=true;$('g-cap').hidden=true}));
+function result(cls,head,sub){const x=$('g-res');x.hidden=false;x.className='result '+cls;x.textContent=head;if(sub){const m=document.createElement('small');m.textContent=sub;x.append(m)}}
+const saveFail=()=>result('bad','Couldn’t save','Check the connection and try again.');
 const freeColor=()=>(FAM.find(f=>!players.some(p=>p.fam===f[0]))||[''])[0];
-$('g-move').addEventListener('click',async()=>{
-  const c=players.find(x=>x.fake===$('g-fake').value),gr=$('g-by').value,g=players.find(x=>x.real===gr);
-  if(!c||!g)return;
-  if(g.id===c.id)return;
-  let fam=famOf(g.fam)?g.fam:freeColor();
-  if(!fam){$('g-res').textContent='All 10 family colors are in use. Clear an empty family first.';return}
-  const up={};up[`secret/${g.id}/fam`]=fam;up[`secret/${c.id}/fam`]=fam;up[`secret/${c.id}/cap`]=true;
-  if($('g-whole').checked&&famOf(c.fam)&&c.fam!==fam)players.filter(p=>p.fam===c.fam&&p.id!==c.id).forEach(p=>up[`secret/${p.id}/fam`]=fam);
-  try{await commit(up);$('g-cap').hidden=true;$('g-res').textContent=`${c.real} joined the ${famOf(fam)[1]} family`;$('g-fake').value='';$('g-real').value=''}catch(e){$('g-res').textContent='Couldn’t save. Try again.'}
+let busy=false;
+$('g-go').addEventListener('click',async()=>{
+  const t=fams.turn||{},g=byId(t.now),c=players.find(x=>x.fake===$('g-fake').value),r=$('g-real').value;
+  if(busy||!g||!c||!r)return;
+  busy=true;$('g-go').disabled=true;
+  const order=orderNow(),nx=after(g.id,players,order),then=nx&&nx!==g.id?`Next up: ${nameOf(nx)}`:'';
+  try{
+    if(c.real!==r){await play({},nx);result('bad','Wrong guess',`${c.fake} is not ${r}. ${then}`)}
+    else{
+      const fam=famOf(g.fam)?g.fam:freeColor()||c.fam;
+      if(!fam){result('bad','No colors left','All 10 family colors are in use.');return}
+      const group=famOf(c.fam)?players.filter(p=>p.fam===c.fam):[c],up={[`secret/${g.id}/fam`]:fam,[`secret/${c.id}/cap`]:true};
+      group.forEach(p=>up[`secret/${p.id}/fam`]=fam);
+      await play(up,nx);
+      const over=(fams.turn||{}).over;
+      result('ok',`Correct! ${c.fake} is ${c.real}`,`${c.real}${group.length>1?` and ${group.length-1} more`:''} joined the ${famOf(fam)[1]} family. ${over?'Game over!':then}`);
+    }
+    $('g-fake').value='';$('g-real').value='';
+  }catch(e){saveFail()}finally{busy=false;renderVerify()}
 });
+async function moveTurn(id){if(busy)return;busy=true;$('g-res').hidden=true;try{await play({},id)}catch(e){saveFail()}finally{busy=false;renderVerify()}}
+$('g-skip').addEventListener('click',()=>{const now=(fams.turn||{}).now,o=orderNow();moveTurn(now?after(now,players,o):o.find(byId)||(players[0]||{}).id)});
+$('g-by').addEventListener('change',()=>{const p=players.find(x=>x.real===$('g-by').value);if(p)moveTurn(p.id);else renderVerify()});
+$('g-undo').addEventListener('click',async()=>{
+  if(!undo||busy)return;busy=true;const up={};
+  undo.p.forEach(([id,fam,cap])=>{const p=byId(id);if(!p)return;if(p.fam!==fam)up[`secret/${id}/fam`]=fam||null;if(p.cap!==cap)up[`secret/${id}/cap`]=cap||null});
+  try{await commit(up,undo.now);result('ok','Last turn undone')}catch(e){saveFail()}finally{busy=false;renderVerify()}
+});
+['g-fake','g-real'].forEach(id=>$(id).addEventListener('change',()=>{$('g-res').hidden=true}));
 const oops=()=>{renderVerify();msg('s-msg','Couldn’t save that change. Try again.','bad')};
 $('k-body').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.fam)commit({['secret/'+t.dataset.fam+'/fam']:t.value||null}).catch(oops);
@@ -314,10 +365,10 @@ $('s-save').addEventListener('click',async()=>{
   if(!rosterReady)return msg('s-msg','Still loading. Try again in a moment.','bad');
   const list={};$('s-roster').value.split('\n').map(clean).filter(Boolean).forEach(n=>{if(!list[key(n)])list[key(n)]=n});
   const n=Object.keys(list).length;
-  try{await db.update({roster:list,count:n});rosterDirty=false;msg('s-msg',`Class list saved (${n} names).`,'ok');renderVerify()}catch(e){msg('s-msg','Couldn’t save the class list.','bad')}
+  try{await db.update({roster:list,count:n,'fams/turn':turnState(players,(fams.turn||{}).now,Object.keys(list))});rosterDirty=false;msg('s-msg',`Class list saved (${n} names).`,'ok');renderVerify()}catch(e){msg('s-msg','Couldn’t save the class list.','bad')}
 });
-$('s-clearfam').addEventListener('click',e=>arm(e.currentTarget,async()=>{const up={};players.forEach(p=>{up[`secret/${p.id}/fam`]=null;up[`secret/${p.id}/cap`]=null});try{await commit(up);msg('s-msg','Families cleared. Names kept.','ok')}catch(err){msg('s-msg','Couldn’t clear families.','bad')}}));
-$('s-reset').addEventListener('click',e=>arm(e.currentTarget,async()=>{try{await db.update({secret:null,links:null,names:null,fams:null});msg('s-msg','Game reset. All names cleared.','ok')}catch(err){msg('s-msg','Couldn’t reset the game.','bad')}}));
+$('s-clearfam').addEventListener('click',e=>arm(e.currentTarget,async()=>{const up={};players.forEach(p=>{up[`secret/${p.id}/fam`]=null;up[`secret/${p.id}/cap`]=null});try{await commit(up,null);msg('s-msg','Families cleared. Names kept.','ok')}catch(err){msg('s-msg','Couldn’t clear families.','bad')}}));
+$('s-reset').addEventListener('click',e=>arm(e.currentTarget,async()=>{undo=null;try{await db.update({secret:null,links:null,names:null,fams:{turn:{order:orderNow()}}});msg('s-msg','Game reset. All names cleared.','ok')}catch(err){msg('s-msg','Couldn’t reset the game.','bad')}}));
 
 renderBoard();
 
@@ -329,9 +380,9 @@ try{
   db=firebase.database().ref();auth=firebase.auth();
   const bad=()=>{clearTimeout(timer);status('Couldn’t load the game. Check the Firebase database rules.')};
   db.child('names').on('value',s=>{clearTimeout(timer);status('');names=s.val()||{};renderBoard()},bad);
-  db.child('fams').on('value',s=>{fams=s.val()||{};renderBoard()},bad);
+  db.child('fams').on('value',s=>{fams=s.val()||{};renderBoard();renderVerify()},bad);
   db.child('count').on('value',s=>{count=s.val()||0;renderBoard()},bad);
-  db.child('roster').on('value',s=>{classList=Object.values(s.val()||{}).sort(abc);renderJoin()},()=>{});
+  db.child('roster').on('value',s=>{classList=Object.values(s.val()||{}).sort(abc);renderJoin();renderBoard()},()=>{});
   auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
   auth.onAuthStateChanged(u=>{if(u){if(!subs.length)open_()}else if(subs.length)lock()});
 }catch(e){clearTimeout(timer);status('Firebase isn’t set up yet. Add your config to config.js.')}
