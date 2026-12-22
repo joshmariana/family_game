@@ -368,10 +368,12 @@ function renderVerify(){
   const seats=orderNow().filter(byId).map(id=>byId(id).real).concat(players.filter(p=>!orderNow().includes(p.id)).map(p=>p.real));
   opts($('g-by'),seats,'Not started');$('g-by').value=g?g.real:'';
   $('g-skip').textContent=g?'Skip':'Start';$('g-skip').disabled=!players.length||!!t.over;
-  opts($('g-fake'),open.map(p=>p.fake).sort(abc),'Made-up name');
+  /* Kids can't know which made-up name belongs to their own family, so naming it is allowed and is simply wrong. */
+  const openF=open.length?players.filter(p=>!p.cap&&p.id!==g.id):[];
+  opts($('g-fake'),openF.map(p=>p.fake).sort(abc),'Made-up name');
   opts($('g-real'),open.map(p=>p.real).sort(abc),'Real name');
   /* Secret names this guesser can't pick stay visible, grayed out, with the reason. */
-  if(g&&!t.over)[['g-fake','fake'],['g-real','real']].forEach(([id,k])=>{const no=players.filter(p=>!p.cap&&!open.includes(p)).sort((a,b)=>abc(a[k],b[k]));
+  if(g&&!t.over)[['g-fake','fake'],['g-real','real']].forEach(([id,k])=>{const no=players.filter(p=>!p.cap&&!(k==='fake'?openF:open).includes(p)).sort((a,b)=>abc(a[k],b[k]));
     $(id).insertAdjacentHTML('beforeend',no.map(p=>`<option value="" disabled>${esc(p[k])} (${p.id===g.id?'the guesser':'own family'})</option>`).join(''))});
   $('g-go').disabled=!open.length;$('g-undo').hidden=!undo;
   const champ=t.over&&players.find(p=>!p.cap);
