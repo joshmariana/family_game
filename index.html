@@ -52,12 +52,19 @@ nav a[aria-current=page]{background:#3c4750;color:#fff}
 <div id="status" hidden></div>
 
 <style>
-#v-join .wrap{max-width:560px}
-.rules{margin-top:16px}.rules ol{margin:0;padding-left:26px;font-size:18px;line-height:1.4}.rules li{margin:0 0 9px;padding-left:4px}.rules .tip{margin:14px 0 0;padding:12px 14px;border-left:6px solid var(--acc);background:var(--bg);border-radius:4px;font-size:18px;line-height:1.4}.rules li::marker{font:700 19px Rajdhani,sans-serif;color:var(--acc)}
+#v-join .wrap{max-width:560px;display:grid;gap:16px;align-items:start}
+/* Landscape: form beside the rules. Portrait or narrow: stacked. */
+@media (min-width:760px) and (orientation:landscape),(min-width:1000px){
+  #v-join .wrap{max-width:1240px;grid-template-columns:minmax(280px,360px) minmax(0,1fr);padding-top:18px;padding-bottom:18px}
+  #v-join .panel{padding:18px 20px}
+}
+@media (min-width:1000px){.rules ol{columns:2;column-gap:44px}.rules li{break-inside:avoid}}
+.rules ol{margin:0;padding-left:26px;font-size:18px;line-height:1.4}.rules li{margin:0 0 9px;padding-left:4px}.rules .tip{margin:14px 0 0;padding:12px 14px;border-left:6px solid var(--acc);background:var(--bg);border-radius:4px;font-size:18px;line-height:1.4}.rules li::marker{font:700 19px Rajdhani,sans-serif;color:var(--acc)}
 .done{text-align:center;padding:30px 10px}
 .done .hex{width:70px;height:80px;background:var(--ok);margin-bottom:12px}
 </style>
 <section id="v-join"><div class="wrap">
+  <div>
   <div class="panel" id="j-panel">
     <h2>Join the game</h2>
     <p style="color:var(--dim);margin:0">Pick a made-up name nobody will guess. Keep it secret.</p>
@@ -76,6 +83,7 @@ nav a[aria-current=page]{background:#3c4750;color:#fff}
     <h2>You're in</h2>
     <p style="color:var(--dim)">Your name is hidden. Pass the device to the next person.</p>
     <button id="j-next">Next person</button>
+  </div>
   </div>
   <div class="panel rules">
     <h3>How to play</h3>
