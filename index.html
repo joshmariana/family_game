@@ -370,6 +370,9 @@ function renderVerify(){
   $('g-skip').textContent=g?'Skip':'Start';$('g-skip').disabled=!players.length||!!t.over;
   opts($('g-fake'),open.map(p=>p.fake).sort(abc),'Made-up name');
   opts($('g-real'),open.map(p=>p.real).sort(abc),'Real name');
+  /* Secret names this guesser can't pick stay visible, grayed out, with the reason. */
+  if(g&&!t.over)[['g-fake','fake'],['g-real','real']].forEach(([id,k])=>{const no=players.filter(p=>!p.cap&&!open.includes(p)).sort((a,b)=>abc(a[k],b[k]));
+    $(id).insertAdjacentHTML('beforeend',no.map(p=>`<option value="" disabled>${esc(p[k])} (${p.id===g.id?'the guesser':'own family'})</option>`).join(''))});
   $('g-go').disabled=!open.length;$('g-undo').hidden=!undo;
   const champ=t.over&&players.find(p=>!p.cap);
   $('g-up').textContent=t.over?`${champ?champ.real:''} wins!`:g?`Up now: ${g.real}`:'Ready to start';
