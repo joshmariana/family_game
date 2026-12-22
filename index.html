@@ -61,7 +61,8 @@ nav a[aria-current=page]{background:#3c4750;color:#fff}
     <h2>Join the game</h2>
     <p style="color:var(--dim);margin:0">Pick a made-up name nobody will guess. Keep it secret.</p>
     <form id="j-form" autocomplete="off">
-      <label for="j-real-txt">Your real first name</label>
+      <label for="j-real-txt" id="j-real-lab">Your real first name</label>
+      <select id="j-real-sel" hidden></select>
       <input id="j-real-txt" type="text" maxlength="30" placeholder="e.g. Campbell">
       <label for="j-fake">Your made-up first name</label>
       <input id="j-fake" type="text" maxlength="30" placeholder="e.g. Aubrey">
@@ -208,11 +209,18 @@ function removal(p){return{['secret/'+p.id]:null,['links/'+p.fk]:null,['names/'+
 function opts(sel,list,placeholder){const v=sel.value;sel.innerHTML=`<option value="">${esc(placeholder)}</option>`+list.map(n=>`<option>${esc(n)}</option>`).join('');if(list.includes(v))sel.value=v}
 
 /* JOIN */
+let classList=[];
+function renderJoin(){
+  const useList=classList.length>0;
+  $('j-real-sel').hidden=!useList;$('j-real-txt').hidden=useList;
+  $('j-real-lab').htmlFor=useList?'j-real-sel':'j-real-txt';
+  if(useList)opts($('j-real-sel'),classList,'Choose your name');
+}
 $('j-form').addEventListener('submit',async e=>{
   e.preventDefault();
   if(!db)return msg('j-msg','Game data isn’t connected. Check the internet connection.','bad');
-  const typed=clean($('j-real-txt').value),fake=clean($('j-fake').value),id=key(typed),fk=key(fake);
-  if(!typed)return msg('j-msg','Type your real first name.','bad');
+  const typed=clean(classList.length?$('j-real-sel').value:$('j-real-txt').value),fake=clean($('j-fake').value),id=key(typed),fk=key(fake);
+  if(!typed)return msg('j-msg',classList.length?'Choose your real name.':'Type your real first name.','bad');
   if(!fake)return msg('j-msg','Type a made-up name.','bad');
   if(!/[a-z0-9]/i.test(fake))return msg('j-msg','Use letters in your made-up name.','bad');
   if(fk===id)return msg('j-msg','Your made-up name can’t be your real name.','bad');
@@ -323,6 +331,7 @@ try{
   db.child('names').on('value',s=>{clearTimeout(timer);status('');names=s.val()||{};renderBoard()},bad);
   db.child('fams').on('value',s=>{fams=s.val()||{};renderBoard()},bad);
   db.child('count').on('value',s=>{count=s.val()||0;renderBoard()},bad);
+  db.child('roster').on('value',s=>{classList=Object.values(s.val()||{}).sort(abc);renderJoin()},()=>{});
   auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
   auth.onAuthStateChanged(u=>{if(u){if(!subs.length)open_()}else if(subs.length)lock()});
 }catch(e){clearTimeout(timer);status('Firebase isn’t set up yet. Add your config to config.js.')}

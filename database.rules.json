@@ -1,11 +1,8 @@
 {
   "rules": {
     "roster": {
-      ".read": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true",
-      ".write": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true",
-      "$id": {
-        ".read": true
-      }
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true"
     },
     "count": {
       ".read": true,
