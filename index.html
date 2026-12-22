@@ -364,17 +364,20 @@ function plan(g,c){
   const big=theirs.length>mine.length?c:g,fam=famOf(big.fam)?big.fam:newColor(),color=(famOf(fam)||['',''])[1],who=(p,t)=>t.length>1?`${p.real}’s family of ${t.length}`:p.real;
   return{fam,all:[...mine,...theirs],moved:theirs.length>1?`${who(c,theirs)} and ${who(g,mine)} are now one ${color} family.`:mine.length>1?`${c.real} joins the ${color} family.`:`${g.real} and ${c.real} start the ${color} family.`};
 }
+const sameFam=(g,p)=>!!(g&&p&&famOf(g.fam)&&g.fam===p.fam);
 function peek(){
   const g=byId((fams.turn||{}).now),c=players.find(x=>x.fake===$('g-fake').value),r=$('g-real').value,x=$('g-peek');
-  x.hidden=!(g&&c&&r);if(x.hidden)return;
-  const ok=c.real===r,old=log.find(e=>!e.ok&&e.fake===c.fake&&e.real===r);
+  own=sameFam(g,players.find(p=>p.real===r));
+  x.hidden=!(g&&r&&(c||own));if(x.hidden)return;
+  if(own){x.style.setProperty('--c','var(--dim)');x.innerHTML=`<b>Same family</b>Turn is used, nobody moves.${c&&c.real===r?' It is a match, so don’t let on.':''}`;return}
+  const ok=c.real===r,old=log.find(e=>!e.ok&&!e.same&&e.fake===c.fake&&e.real===r);
   x.style.setProperty('--c',ok?'var(--ok)':'var(--bad)');
   x.innerHTML=`<b>${ok?'Right':'Wrong'}</b>${ok?esc(plan(g,c).moved):old?`${esc(old.by)} already guessed this one.`:'Nobody moves.'}`;
 }
 /* Turn log: kept in this browser tab only. */
 let log=[];try{log=JSON.parse(sessionStorage.getItem('family-log'))||[]}catch(e){}
 function setLog(l){log=l;try{sessionStorage.setItem('family-log',JSON.stringify(l))}catch(e){}renderLog()}
-function renderLog(){$('g-log').innerHTML=log.map((e,i)=>e.skip?`<li class="n">${log.length-i}. ${esc(e.by)} skipped</li>`:`<li>${log.length-i}. <b>${esc(e.by)}</b>: ${esc(e.fake)} is ${esc(e.real)}? <b class="${e.ok?'y':'n'}">${e.ok?'Right':'Wrong'}</b>${e.ok?`<div class="n">${esc(e.moved)}</div>`:''}</li>`).join('')||'<li class="n">Guesses show up here, newest first.</li>'}
+function renderLog(){$('g-log').innerHTML=log.map((e,i)=>e.skip?`<li class="n">${log.length-i}. ${esc(e.by)} skipped</li>`:`<li>${log.length-i}. <b>${esc(e.by)}</b>: ${esc(e.fake)} is ${esc(e.real)}? <b class="${e.ok?'y':'n'}">${e.ok?'Right':e.same?'Same family':'Wrong'}</b>${e.ok?`<div class="n">${esc(e.moved)}</div>`:''}</li>`).join('')||'<li class="n">Guesses show up here, newest first.</li>'}
 
 function renderVerify(){
   if(!unlocked)return;
@@ -384,13 +387,11 @@ function renderVerify(){
   const seats=orderNow().filter(byId).map(id=>byId(id).real).concat(players.filter(p=>!orderNow().includes(p.id)).map(p=>p.real));
   opts($('g-by'),seats,'Not started');$('g-by').value=g?g.real:'';
   $('g-skip').textContent=g?'Skip':'Start';$('g-skip').disabled=!players.length||!!t.over;
-  /* Kids can't know which made-up name belongs to their own family, so naming it is allowed and is simply wrong. */
-  const openF=open.length?players.filter(p=>!p.cap&&p.id!==g.id):[];
-  opts($('g-fake'),openF.map(p=>p.fake).sort(abc),'Made-up name');
-  opts($('g-real'),open.map(p=>p.real).sort(abc),'Real name');
-  /* Secret names this guesser can't pick stay visible, grayed out, with the reason. */
-  if(g&&!t.over)[['g-fake','fake'],['g-real','real']].forEach(([id,k])=>{const no=players.filter(p=>!p.cap&&!(k==='fake'?openF:open).includes(p)).sort((a,b)=>abc(a[k],b[k]));
-    $(id).insertAdjacentHTML('beforeend',no.map(p=>`<option value="" disabled>${esc(p[k])} (${p.id===g.id?'the guesser':'own family'})</option>`).join(''))});
+  /* Every secret name is listed. Same-family ones can be picked but are labeled and grayed; only the guesser is locked. */
+  const same=p=>g&&famOf(g.fam)&&p.fam===g.fam,sec=g&&!t.over?players.filter(p=>!p.cap):[];
+  [['g-fake','fake','Made-up name'],['g-real','real','Real name']].forEach(([id,k,ph])=>{const x=$(id),v=x.value,rank=p=>p.id===g.id?2:same(p)?1:0;
+    x.innerHTML=`<option value="">${ph}</option>`+[...sec].sort((a,b)=>rank(a)-rank(b)||abc(a[k],b[k])).map(p=>p.id===g.id?`<option value="" disabled>${esc(p[k])} (the guesser)</option>`:`<option value="${esc(p[k])}"${same(p)?' style="color:#8a939b"':''}>${esc(p[k])}${same(p)?' (same family)':''}</option>`).join('');
+    if(sec.some(p=>p[k]===v&&p.id!==g.id))x.value=v});
   $('g-go').disabled=!open.length;$('g-undo').hidden=!undo;
   const champ=t.over&&players.find(p=>!p.cap);
   $('g-up').textContent=t.over?`${champ?champ.real:''} wins!`:g?`Up now: ${g.real}`:'Ready to start';
@@ -419,7 +420,12 @@ $('g-go').addEventListener('click',async()=>{
   busy=true;$('g-go').disabled=true;
   const order=orderNow(),nx=after(g.id,players,order),then=nx&&nx!==g.id?`Next up: ${nameOf(nx)}`:'';
   try{
-    if(c.real!==r){await play({},nx,null,{note:{ok:false,head:'Not a match',sub:`${c.fake} is not ${r}. Nobody moves.`}});setLog([{by:g.real,fake:c.fake,real:r},...log]);result('bad','Wrong guess',`${c.fake} is not ${r}. ${then}`)}
+    if(sameFam(g,players.find(p=>p.real===r))){
+      /* Same answer whether or not it matched, so the family's secret stays secret. */
+      await play({},nx,null,{note:{ok:false,head:'Same family',sub:`${r} is already in ${g.real}’s family. Nobody moves.`}});
+      setLog([{by:g.real,fake:c.fake,real:r,same:true},...log]);result('bad','Same family',`Nobody moves. ${then}`);
+    }
+    else if(c.real!==r){await play({},nx,null,{note:{ok:false,head:'Not a match',sub:`${c.fake} is not ${r}. Nobody moves.`}});setLog([{by:g.real,fake:c.fake,real:r},...log]);result('bad','Wrong guess',`${c.fake} is not ${r}. ${then}`)}
     else{
       const {fam,all,moved}=plan(g,c);
       if(!fam){result('bad','No colors left','All 10 family colors are in use.');return}
