@@ -95,6 +95,7 @@ nav a[aria-current=page]{background:#3c4750;color:#fff}
 .ftag{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:4px;background:color-mix(in srgb,var(--c) 16%,var(--panel));border:1px solid color-mix(in srgb,var(--c) 45%,transparent);font:600 clamp(20px,1.9vw,28px)/1.1 Rajdhani,sans-serif;overflow-wrap:anywhere}
 .ftag .hex{width:12px;height:14px;background:var(--c);flex:none}
 .turn{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;background:var(--band);color:#e9edf0;border-radius:6px;padding:14px 20px;margin-bottom:20px;font:700 clamp(30px,4vw,54px)/1.1 Rajdhani,sans-serif}
+.turn .top{flex-basis:100%;font-size:clamp(24px,3vw,40px);color:#86a5bb}
 .turn small{font:600 clamp(20px,2.2vw,30px)/1.1 Rajdhani,sans-serif;color:#b4c0c9}
 .fam-q{color:var(--dim);font:600 18px Rajdhani,sans-serif;padding:6px 4px}
 </style>
@@ -215,19 +216,22 @@ function turnState(list,now,order=orderNow()){
   if(!list.some(p=>p.id===now))now=after(now,list,order);
   if(!now)return t;
   t.now=now;const nx=after(now,list,order);if(nx&&nx!==now)t.next=nx;
-  if(list.length>1&&famOf(list[0].fam)&&list.every(p=>p.fam===list[0].fam)&&list.filter(p=>!p.cap).length===1)t.over=list[0].fam;
+  if(list.length>1&&famOf(list[0].fam)&&list.every(p=>p.fam===list[0].fam)&&list.filter(p=>!p.cap).length===1){const w=list.find(p=>!p.cap);t.over=w.fam;t.win=w.id;t.fake=w.fake}
   return t}
+/* Most correct guesses; ties share it. */
+function topGuessers(){const h=Object.entries(fams.hits||{}),n=Math.max(0,...h.map(x=>x[1]));return n?`${h.filter(x=>x[1]===n).map(x=>nameOf(x[0])).sort(abc).join(', ')}, ${n} correct`:''}
 /* Saves player changes and rebuilds the public board, which never says who picked which name. */
 let undo=null;
-function commit(up,now=(fams.turn||{}).now,keep){
+function commit(up,now=(fams.turn||{}).now,keep,hits=fams.hits){
+  hits={...hits};
   if(!keep)undo=null;
   const next=new Map(players.map(p=>[p.id,{...p}]));
-  for(const [path,v] of Object.entries(up)){const m=path.match(/^secret\/([^/]+)(?:\/(fam|cap))?$/);if(!m)continue;if(!m[2]){if(v===null)next.delete(m[1])}else if(next.has(m[1]))next.get(m[1])[m[2]]=v||''}
+  for(const [path,v] of Object.entries(up)){const m=path.match(/^secret\/([^/]+)(?:\/(fam|cap))?$/);if(!m)continue;if(!m[2]){if(v===null){next.delete(m[1]);delete hits[m[1]]}}else if(next.has(m[1]))next.get(m[1])[m[2]]=v||''}
   const pub={},list=[...next.values()];list.forEach(p=>{if(!famOf(p.fam))return;const f=pub[p.fam]=pub[p.fam]||{n:0,shown:{}};f.n++;if(p.cap)f.shown[p.fk]=true});
-  pub.turn=turnState(list,now);
+  pub.turn=turnState(list,now);pub.hits=hits;
   return db.update({...up,fams:pub});
 }
-function play(up,now){const old={now:(fams.turn||{}).now||null,p:players.map(p=>[p.id,p.fam,p.cap])};return commit(up,now,true).then(()=>{undo=old;renderVerify()})}
+function play(up,now,scorer){const old={hits:{...fams.hits},now:(fams.turn||{}).now||null,p:players.map(p=>[p.id,p.fam,p.cap])};const hits={...fams.hits};if(scorer)hits[scorer]=(hits[scorer]||0)+1;return commit(up,now,true,hits).then(()=>{undo=old;renderVerify()})}
 function removal(p){return{['secret/'+p.id]:null,['links/'+p.fk]:null,['names/'+p.fk]:null}}
 function opts(sel,list,placeholder){const v=sel.value;sel.innerHTML=`<option value="">${esc(placeholder)}</option>`+list.map(n=>`<option>${esc(n)}</option>`).join('');if(list.includes(v))sel.value=v}
 
@@ -270,7 +274,7 @@ function renderBoard(){
   $('b-fams').hidden=!groups.length;
   const t=fams.turn||{};
   $('b-turn').hidden=!t.now;
-  $('b-turn').innerHTML=t.over?`<span>${esc((famOf(t.over)||['',''])[1])} family wins!</span>`:`<span>Up now: ${esc(nameOf(t.now))}</span>${t.next?`<small>Next: ${esc(nameOf(t.next))}</small>`:''}`;
+  $('b-turn').innerHTML=t.over?`<span>${esc(nameOf(t.win))} wins!</span><small>Never guessed: ${esc(t.fake)}</small>${topGuessers()?`<div class="top">Top Guesser${/, .*, \d/.test(topGuessers())?'s':''}: ${esc(topGuessers())}</div>`:''}`:`<span>Up now: ${esc(nameOf(t.now))}</span>${t.next?`<small>Next: ${esc(nameOf(t.next))}</small>`:''}`;
   $('b-title').textContent=groups.length?'Still a mystery':'Made-up names';
   $('b-grid').innerHTML=all.filter(([k])=>!shown.has(k)).map(x=>x[1]).sort(abc).map(n=>`<div class="tile"><span class="hex"></span>${esc(n)}</div>`).join('');
   $('b-empty').hidden=all.length>0;
@@ -310,12 +314,12 @@ function renderVerify(){
   opts($('g-real'),open.map(p=>p.real).sort(abc),'Real name');
   $('g-go').disabled=!open.length;$('g-undo').hidden=!undo;
   const champ=t.over&&players.find(p=>!p.cap);
-  $('g-info').textContent=t.over?`Game over. ${champ?champ.real+' ('+champ.fake+') was never guessed and wins with the '+famOf(t.over)[1]+' family.':''}`:g?`${famOf(g.fam)?famOf(g.fam)[1]+' family':'On their own'}${t.next?' · Next: '+nameOf(t.next):''}`:'Tap Start when everyone has joined.';
+  $('g-info').textContent=t.over?`Game over. ${champ?champ.real+' ('+champ.fake+') was never guessed and wins. Top guesser: '+topGuessers()+'.':''}`:g?`${famOf(g.fam)?famOf(g.fam)[1]+' family':'On their own'}${t.next?' · Next: '+nameOf(t.next):''}`:'Tap Start when everyone has joined.';
   const broken=FAM.filter(f=>size(f[0])>0&&!players.some(p=>p.fam===f[0]&&!p.cap)),two=FAM.filter(f=>players.filter(p=>p.fam===f[0]&&!p.cap).length>1);
   $('k-warn').hidden=!broken.length&&!two.length;
   $('k-warn').textContent=[broken.length?`No secret leader: ${broken.map(f=>f[1]).join(', ')}. Move its members to another family below.`:'',two.length?`More than one secret name: ${two.map(f=>f[1]).join(', ')}. Mark everyone but the leader as Revealed.`:''].join(' ').trim();
   $('k-n').textContent=`(${players.length})`;
-  $('k-body').innerHTML=byFake.map(p=>{const f=famOf(p.fam);return `<tr><td><strong>${esc(p.fake)}</strong></td><td>${esc(p.real)}${isLead(p)?'<span class="lead">Leader</span>':''}</td><td><select data-fam="${esc(p.id)}" aria-label="Family for ${esc(p.real)}"${f?` style="--c:${f[2]}"`:''}><option value="">On their own</option>${FAM.map(x=>`<option value="${x[0]}"${x[0]===p.fam?' selected':''}>${x[1]}</option>`).join('')}</select><label class="rv"><input type="checkbox" data-cap="${esc(p.id)}"${p.cap?' checked':''}> Revealed</label></td><td style="text-align:right"><button class="sec" data-del="${esc(p.id)}">Remove</button></td></tr>`}).join('')||'<tr><td colspan="4" style="color:var(--dim)">No one yet.</td></tr>';
+  $('k-body').innerHTML=byFake.map(p=>{const f=famOf(p.fam);return `<tr><td><strong>${esc(p.fake)}</strong></td><td>${esc(p.real)}${isLead(p)?'<span class="lead">Leader</span>':''}${(fams.hits||{})[p.id]?`<div style="color:var(--dim);font-size:14px">${fams.hits[p.id]} correct</div>`:''}</td><td><select data-fam="${esc(p.id)}" aria-label="Family for ${esc(p.real)}"${f?` style="--c:${f[2]}"`:''}><option value="">On their own</option>${FAM.map(x=>`<option value="${x[0]}"${x[0]===p.fam?' selected':''}>${x[1]}</option>`).join('')}</select><label class="rv"><input type="checkbox" data-cap="${esc(p.id)}"${p.cap?' checked':''}> Revealed</label></td><td style="text-align:right"><button class="sec" data-del="${esc(p.id)}">Remove</button></td></tr>`}).join('')||'<tr><td colspan="4" style="color:var(--dim)">No one yet.</td></tr>';
   const taken=new Set(players.map(p=>p.id)),miss=cfg.roster.filter(n=>!taken.has(key(n))).sort(abc);
   $('m-n').textContent=cfg.roster.length?`(${miss.length})`:'';
   $('m-list').innerHTML=cfg.roster.length?(miss.map(n=>`<span class="chip">${esc(n)}</span>`).join('')||'<span style="color:var(--ok);font-weight:600">Everyone is in.</span>'):'<span style="color:var(--dim)">Add a class list in Settings to track this.</span>';
@@ -337,7 +341,7 @@ $('g-go').addEventListener('click',async()=>{
       if(!fam){result('bad','No colors left','All 10 family colors are in use.');return}
       const group=famOf(c.fam)?players.filter(p=>p.fam===c.fam):[c],up={[`secret/${g.id}/fam`]:fam,[`secret/${c.id}/cap`]:true};
       group.forEach(p=>up[`secret/${p.id}/fam`]=fam);
-      await play(up,nx);
+      await play(up,nx,g.id);
       const over=(fams.turn||{}).over;
       result('ok',`Correct! ${c.fake} is ${c.real}`,`${c.real}${group.length>1?` and ${group.length-1} more`:''} joined the ${famOf(fam)[1]} family. ${over?'Game over!':then}`);
     }
@@ -350,7 +354,7 @@ $('g-by').addEventListener('change',()=>{const p=players.find(x=>x.real===$('g-b
 $('g-undo').addEventListener('click',async()=>{
   if(!undo||busy)return;busy=true;const up={};
   undo.p.forEach(([id,fam,cap])=>{const p=byId(id);if(!p)return;if(p.fam!==fam)up[`secret/${id}/fam`]=fam||null;if(p.cap!==cap)up[`secret/${id}/cap`]=cap||null});
-  try{await commit(up,undo.now);result('ok','Last turn undone')}catch(e){saveFail()}finally{busy=false;renderVerify()}
+  try{await commit(up,undo.now,false,undo.hits);result('ok','Last turn undone')}catch(e){saveFail()}finally{busy=false;renderVerify()}
 });
 ['g-fake','g-real'].forEach(id=>$(id).addEventListener('change',()=>{$('g-res').hidden=true}));
 const oops=()=>{renderVerify();msg('s-msg','Couldn’t save that change. Try again.','bad')};
@@ -367,7 +371,7 @@ $('s-save').addEventListener('click',async()=>{
   const n=Object.keys(list).length;
   try{await db.update({roster:list,count:n,'fams/turn':turnState(players,(fams.turn||{}).now,Object.keys(list))});rosterDirty=false;msg('s-msg',`Class list saved (${n} names).`,'ok');renderVerify()}catch(e){msg('s-msg','Couldn’t save the class list.','bad')}
 });
-$('s-clearfam').addEventListener('click',e=>arm(e.currentTarget,async()=>{const up={};players.forEach(p=>{up[`secret/${p.id}/fam`]=null;up[`secret/${p.id}/cap`]=null});try{await commit(up,null);msg('s-msg','Families cleared. Names kept.','ok')}catch(err){msg('s-msg','Couldn’t clear families.','bad')}}));
+$('s-clearfam').addEventListener('click',e=>arm(e.currentTarget,async()=>{const up={};players.forEach(p=>{up[`secret/${p.id}/fam`]=null;up[`secret/${p.id}/cap`]=null});try{await commit(up,null,false,{});msg('s-msg','Families cleared. Names kept.','ok')}catch(err){msg('s-msg','Couldn’t clear families.','bad')}}));
 $('s-reset').addEventListener('click',e=>arm(e.currentTarget,async()=>{undo=null;try{await db.update({secret:null,links:null,names:null,fams:{turn:{order:orderNow()}}});msg('s-msg','Game reset. All names cleared.','ok')}catch(err){msg('s-msg','Couldn’t reset the game.','bad')}}));
 
 renderBoard();
