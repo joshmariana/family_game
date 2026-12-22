@@ -89,7 +89,7 @@ nav a[aria-current=page]{background:#3c4750;color:#fff}
     <h3>How to play</h3>
     <ol>
       <li>Keep your made-up name <b>secret</b>.</li>
-      <li>Turns go in <b>seat order</b>. You get <b>one guess</b>, like “Is Zelda really Ann?”</li>
+      <li>Turns go in <b>ABC order</b> by first name. You get <b>one guess</b>, like “Is Zelda really Ann?”</li>
       <li>Decide <b>on your own</b>. No talking, hints, or helping.</li>
       <li>Guess a person who is still secret, using any made-up name left on the board.</li>
       <li>Don’t guess someone in <b>your own family</b>. If you do, nobody moves and your turn is over.</li>
@@ -222,7 +222,7 @@ summary{cursor:pointer;font:700 22px Rajdhani,sans-serif;min-height:32px}
         </details>
         <details class="panel" style="margin-top:16px" id="s-box">
           <summary>Settings and new game</summary>
-          <label for="s-roster">Class list in turn order (first names, one per line)</label>
+          <label for="s-roster">Class list (first names, one per line). Turns go in ABC order.</label>
           <textarea id="s-roster" rows="7"></textarea>
           <div class="row" style="margin-top:10px"><button class="sec" id="s-save">Save class list</button></div>
           <div class="msg" id="s-msg"></div>
@@ -259,8 +259,8 @@ function status(t){$('status').hidden=!t;$('status').textContent=t||''}
 function msg(id,t,cls){const m=$(id);m.textContent=t;m.className='msg '+(cls||'')}
 function arm(btn,fn){if(btn.dataset.armed==='1'){btn.dataset.armed='';btn.textContent=btn.dataset.label;fn();return}btn.dataset.label=btn.textContent;btn.dataset.armed='1';btn.textContent='Tap again to confirm';setTimeout(()=>{if(btn.dataset.armed==='1'){btn.dataset.armed='';btn.textContent=btn.dataset.label}},4000)}
 const nameOf=id=>classList.find(n=>key(n)===id)||(byId(id)||{}).real||id;
-/* TURNS: go around in class-list order, skipping anyone who hasn't joined. */
-const orderNow=()=>{const o=Object.values((fams.turn||{}).order||{}),has=new Set(cfg.roster.map(key));const k=o.filter(id=>has.has(id));return k.concat([...has].filter(id=>!k.includes(id)))};
+/* TURNS: go in ABC order by first name, skipping anyone who hasn't joined. */
+const orderNow=()=>{const m=new Map(cfg.roster.map(n=>[key(n),n]));players.forEach(p=>{if(!m.has(p.id))m.set(p.id,p.real)});return [...m].sort((x,y)=>abc(x[1],y[1])).map(x=>x[0])};
 function after(id,list,order){const all=order.concat(list.map(p=>p.id).filter(x=>!order.includes(x))),i=all.indexOf(id);
   for(let k=1;k<=all.length;k++){const c=all[(i+k)%all.length];if(c!==id&&list.some(p=>p.id===c))return c}
   return list.some(p=>p.id===id)?id:null}
@@ -394,8 +394,7 @@ function renderVerify(){
   const byFake=[...players].sort((a,b)=>abc(a.fake,b.fake)),t=fams.turn||{},g=byId(t.now),size=f=>players.filter(p=>p.fam===f).length;
   const isLead=p=>!p.cap&&famOf(p.fam)&&size(p.fam)>1;
   const open=g&&!t.over?players.filter(p=>!p.cap&&p.id!==g.id&&!(famOf(g.fam)&&p.fam===g.fam)):[];
-  const seats=orderNow().filter(byId).map(id=>byId(id).real).concat(players.filter(p=>!orderNow().includes(p.id)).map(p=>p.real));
-  opts($('g-by'),seats,'Not started');$('g-by').value=g?g.real:'';
+  opts($('g-by'),orderNow().filter(byId).map(id=>byId(id).real),'Not started');$('g-by').value=g?g.real:'';
   $('g-skip').textContent=g?'Skip':'Start';$('g-skip').disabled=!players.length||!!t.over;
   /* Every secret name is listed. Same-family ones can be picked but are labeled and grayed; only the guesser is locked. */
   const same=p=>g&&famOf(g.fam)&&p.fam===g.fam,sec=g&&!t.over?players.filter(p=>!p.cap):[];
@@ -417,7 +416,7 @@ function renderVerify(){
   $('m-panel').hidden=cfg.roster.length>0&&!miss.length;
   $('m-n').textContent=cfg.roster.length?`(${miss.length})`:'';
   $('m-list').innerHTML=cfg.roster.length?(miss.map(n=>`<span class="chip">${esc(n)}</span>`).join('')||'<span style="color:var(--ok);font-weight:600">Everyone is in.</span>'):'<span style="color:var(--dim)">Add a class list in Settings to track this.</span>';
-  if(!rosterDirty&&document.activeElement!==$('s-roster'))$('s-roster').value=orderNow().map(id=>cfg.roster.find(n=>key(n)===id)).join('\n');
+  if(!rosterDirty&&document.activeElement!==$('s-roster'))$('s-roster').value=[...cfg.roster].sort(abc).join('\n');
 }
 function result(cls,head,sub){const x=$('g-res');x.hidden=false;x.className='result '+cls;x.textContent=head;if(sub){const m=document.createElement('small');m.textContent=sub;x.append(m)}}
 const saveFail=()=>result('bad','Couldn’t save','Check the connection and try again.');
@@ -470,7 +469,7 @@ $('s-save').addEventListener('click',async()=>{
   if(!rosterReady)return msg('s-msg','Still loading. Try again in a moment.','bad');
   const list={};$('s-roster').value.split('\n').map(clean).filter(Boolean).forEach(n=>{if(!list[key(n)])list[key(n)]=n});
   const n=Object.keys(list).length;
-  try{await db.update({roster:list,count:n,'fams/turn':turnState(players,(fams.turn||{}).now,Object.keys(list))});rosterDirty=false;msg('s-msg',`Class list saved (${n} names).`,'ok');renderVerify()}catch(e){msg('s-msg','Couldn’t save the class list.','bad')}
+  try{await db.update({roster:list,count:n,'fams/turn':turnState(players,(fams.turn||{}).now,Object.keys(list).sort((a,b)=>abc(list[a],list[b])))});rosterDirty=false;msg('s-msg',`Class list saved (${n} names).`,'ok');renderVerify()}catch(e){msg('s-msg','Couldn’t save the class list.','bad')}
 });
 $('s-clearfam').addEventListener('click',e=>arm(e.currentTarget,async()=>{const up={};players.forEach(p=>{up[`secret/${p.id}/fam`]=null;up[`secret/${p.id}/cap`]=null});try{await commit(up,null,false,{},{used:{}});setLog([]);msg('s-msg','Families cleared. Names kept.','ok')}catch(err){msg('s-msg','Couldn’t clear families.','bad')}}));
 $('s-reset').addEventListener('click',e=>arm(e.currentTarget,async()=>{undo=null;try{await db.update({secret:null,links:null,names:null,fams:{turn:{order:orderNow()}}});setLog([]);msg('s-msg','Game reset. All names cleared.','ok')}catch(err){msg('s-msg','Couldn’t reset the game.','bad')}}));
