@@ -1,9 +1,60 @@
 {
   "rules": {
-    "family": {
+    "roster": {
+      ".read": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true",
+      ".write": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true",
+      "$id": {
+        ".read": true
+      }
+    },
+    "count": {
       ".read": true,
-      "players": { "$id": { ".write": true, ".validate": "!newData.exists() || (newData.hasChildren(['real','fake']) && newData.child('fake').val().length <= 30)" } },
-      "config": { ".write": true }
+      ".write": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true"
+    },
+    "names": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true",
+      "$fk": {
+        ".write": "!data.exists() && newData.isString() && newData.parent().parent().child('secret/' + newData.parent().parent().child('links/' + $fk).val() + '/fk').val() === $fk",
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30"
+      }
+    },
+    "links": {
+      ".read": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true",
+      ".write": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true",
+      "$fk": {
+        ".write": "!data.exists() && newData.isString() && newData.parent().parent().child('secret/' + newData.val() + '/fk').val() === $fk"
+      }
+    },
+    "fams": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true"
+    },
+    "secret": {
+      ".read": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true",
+      ".write": "auth != null && auth.token.email === 'YOUR_EMAIL' && auth.token.email_verified === true",
+      "$id": {
+        ".write": "!data.exists() && newData.hasChildren(['real','fake','fk']) && !newData.hasChild('fam') && !newData.hasChild('cap') && newData.child('real').val() === root.child('roster/' + $id).val() && !root.child('roster/' + newData.child('fk').val()).exists() && !root.child('names/' + newData.child('fk').val()).exists() && newData.parent().parent().child('links/' + newData.child('fk').val()).val() === $id && newData.parent().parent().child('names/' + newData.child('fk').val()).val() === newData.child('fake').val()",
+        ".validate": "newData.hasChildren(['real','fake','fk'])",
+        "real": {
+          ".validate": "newData.isString()"
+        },
+        "fake": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "fk": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9-]+$/)"
+        },
+        "fam": {
+          ".validate": "newData.isString()"
+        },
+        "cap": {
+          ".validate": "newData.isBoolean()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

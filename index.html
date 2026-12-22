@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Family</title>
-<meta name="description" content="A classroom guessing game where each student enters their real first name and a made-up first name. The board shows only the made-up names for the class to guess from, and a PIN-locked Mr. Mariana view shows the key and checks guesses. Flat gray industrial look with hexagon marks. Similar to the party game Celebrity or the Name Game.">
+<meta name="description" content="A classroom guessing game where each student enters their real first name and a made-up first name. The board shows only the made-up names for the class to guess from, and a Mr. Mariana view behind a Google login shows the key and checks guesses. Flat gray industrial look with hexagon marks. Similar to the party game Celebrity or the Name Game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -61,9 +61,8 @@ nav a[aria-current=page]{background:#3c4750;color:#fff}
     <h2>Join the game</h2>
     <p style="color:var(--dim);margin:0">Pick a made-up name nobody will guess. Keep it secret.</p>
     <form id="j-form" autocomplete="off">
-      <label for="j-real-sel" id="j-real-lab">Your real first name</label>
-      <select id="j-real-sel"></select>
-      <input id="j-real-txt" type="text" maxlength="30" placeholder="e.g. Campbell" hidden>
+      <label for="j-real-txt">Your real first name</label>
+      <input id="j-real-txt" type="text" maxlength="30" placeholder="e.g. Campbell">
       <label for="j-fake">Your made-up first name</label>
       <input id="j-fake" type="text" maxlength="30" placeholder="e.g. Aubrey">
       <button type="submit" style="width:100%;margin-top:18px">Submit</button>
@@ -127,15 +126,13 @@ td label.rv input{width:18px;min-height:18px}
 <section id="v-verify" hidden><div class="wrap">
   <div class="panel lock" id="v-locked">
     <h2>Mr. Mariana</h2>
-    <p style="color:var(--dim);margin:0">Real names are behind the PIN. Keep this view off the board.</p>
-    <label for="v-pin">PIN</label>
-    <input id="v-pin" type="password" inputmode="numeric" maxlength="8">
-    <button id="v-unlock" style="width:100%;margin-top:14px">Unlock</button>
+    <p style="color:var(--dim);margin:0">Sign in to see real names and run the game. Keep this view off the board.</p>
+    <button id="v-unlock" style="width:100%;margin-top:14px">Sign in with Google</button>
     <div class="msg bad" id="v-lmsg"></div>
   </div>
 
   <div id="v-open" hidden>
-    <div class="vtop"><h2 style="margin:0">Mr. Mariana</h2><button class="sec" id="v-lock">Lock</button></div>
+    <div class="vtop"><h2 style="margin:0">Mr. Mariana</h2><button class="sec" id="v-lock">Sign out</button></div>
     <div class="vgrid">
       <div>
         <div class="panel">
@@ -163,8 +160,6 @@ td label.rv input{width:18px;min-height:18px}
           <label for="s-roster">Class list (first names, one per line)</label>
           <textarea id="s-roster" rows="7"></textarea>
           <div class="row" style="margin-top:10px"><button class="sec" id="s-save">Save class list</button></div>
-          <label for="s-pin">New PIN</label>
-          <div class="row"><input id="s-pin" type="password" inputmode="numeric" maxlength="8"><button class="sec" id="s-pinbtn">Change PIN</button></div>
           <div class="msg" id="s-msg"></div>
           <div class="row" style="margin-top:14px"><button class="sec" id="s-clearfam">Clear families (keep names)</button></div>
           <div class="row" style="margin-top:10px"><button class="bad" id="s-reset">Reset game (clear all names)</button></div>
@@ -180,6 +175,7 @@ td label.rv input{width:18px;min-height:18px}
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="config.js"></script>
 <script>
 {
@@ -192,62 +188,79 @@ const abc=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'});
 const FAM=[['red','Red','#b5483d'],['blue','Blue','#3f6fa8'],['green','Green','#4f8a4b'],['gold','Gold','#b8901f'],['purple','Purple','#7a5aa6'],['orange','Orange','#c96a24'],['teal','Teal','#2b8583'],['pink','Pink','#b04f7c'],['brown','Brown','#86643f'],['slate','Slate','#56616c']];
 const famOf=id=>FAM.find(f=>f[0]===id);
 const byId=id=>players.find(p=>p.id===id);
-let db=null,players=[],cfg={pin:'1234',roster:[]},cfgReady=false,unlocked=false,rosterDirty=false;
+let db=null,auth=null,names={},fams={},count=0,players=[],cfg={roster:[]},rosterReady=false,unlocked=false,rosterDirty=false,subs=[];
 
 const views=['join','board','verify'];
-function route(){const h=location.hash.slice(1),v=views.includes(h)?h:'join';views.forEach(x=>{$('v-'+x).hidden=x!==v;$('n-'+x).setAttribute('aria-current',x===v?'page':'false')});if(v!=='verify')lock()}
+function route(){const h=location.hash.slice(1),v=views.includes(h)?h:'join';views.forEach(x=>{$('v-'+x).hidden=x!==v;$('n-'+x).setAttribute('aria-current',x===v?'page':'false')});$('v-open').hidden=v!=='verify'||!unlocked;$('g-res').hidden=true;$('g-cap').hidden=true}
 addEventListener('hashchange',route);route();
 
 function status(t){$('status').hidden=!t;$('status').textContent=t||''}
 function msg(id,t,cls){const m=$(id);m.textContent=t;m.className='msg '+(cls||'')}
 function arm(btn,fn){if(btn.dataset.armed==='1'){btn.dataset.armed='';btn.textContent=btn.dataset.label;fn();return}btn.dataset.label=btn.textContent;btn.dataset.armed='1';btn.textContent='Tap again to confirm';setTimeout(()=>{if(btn.dataset.armed==='1'){btn.dataset.armed='';btn.textContent=btn.dataset.label}},4000)}
+/* Saves player changes and rebuilds the public family board, which never includes real names. */
+function commit(up){
+  const next=new Map(players.map(p=>[p.id,{...p}]));
+  for(const [path,v] of Object.entries(up)){const m=path.match(/^secret\/([^/]+)(?:\/(fam|cap))?$/);if(!m)continue;if(!m[2]){if(v===null)next.delete(m[1])}else if(next.has(m[1]))next.get(m[1])[m[2]]=v}
+  const pub={};next.forEach(p=>{if(!famOf(p.fam))return;const f=pub[p.fam]=pub[p.fam]||{n:0,shown:{}};f.n++;if(p.cap)f.shown[p.fk]=true});
+  return db.update({...up,fams:pub});
+}
+function removal(p){return{['secret/'+p.id]:null,['links/'+p.fk]:null,['names/'+p.fk]:null}}
 function opts(sel,list,placeholder){const v=sel.value;sel.innerHTML=`<option value="">${esc(placeholder)}</option>`+list.map(n=>`<option>${esc(n)}</option>`).join('');if(list.includes(v))sel.value=v}
 
 /* JOIN */
-function renderJoin(){
-  const taken=new Set(players.map(p=>p.id));
-  const useList=cfg.roster.length>0;
-  $('j-real-sel').hidden=!useList;$('j-real-txt').hidden=useList;
-  $('j-real-lab').htmlFor=useList?'j-real-sel':'j-real-txt';
-  if(useList)opts($('j-real-sel'),cfg.roster.filter(n=>!taken.has(key(n))).sort(abc),'Choose your name');
-}
 $('j-form').addEventListener('submit',async e=>{
   e.preventDefault();
   if(!db)return msg('j-msg','Game data isn’t connected. Check the internet connection.','bad');
-  const real=clean(cfg.roster.length?$('j-real-sel').value:$('j-real-txt').value),fake=clean($('j-fake').value);
-  if(!real)return msg('j-msg','Choose your real name.','bad');
+  const typed=clean($('j-real-txt').value),fake=clean($('j-fake').value),id=key(typed),fk=key(fake);
+  if(!typed)return msg('j-msg','Type your real first name.','bad');
   if(!fake)return msg('j-msg','Type a made-up name.','bad');
-  if(low(fake)===low(real))return msg('j-msg','Your made-up name can’t be your real name.','bad');
-  if(players.some(p=>p.id===key(real)))return msg('j-msg',real+' already joined. Ask Mr. Mariana if that’s wrong.','bad');
-  if(players.some(p=>low(p.fake)===low(fake)))return msg('j-msg','Someone already picked that made-up name. Try another.','bad');
-  if(cfg.roster.some(n=>low(n)===low(fake))||players.some(p=>low(p.real)===low(fake)))return msg('j-msg','That’s a real name in our class. Pick something else.','bad');
+  if(!/[a-z0-9]/i.test(fake))return msg('j-msg','Use letters in your made-up name.','bad');
+  if(fk===id)return msg('j-msg','Your made-up name can’t be your real name.','bad');
+  if(names[fk])return msg('j-msg','Someone already picked that made-up name. Try another.','bad');
+  const btn=e.target.querySelector('button');btn.disabled=true;
   try{
-    const r=await db.child('players/'+key(real)).transaction(cur=>cur?undefined:{id:key(real),real,fake,t:Date.now()});
-    if(!r.committed)return msg('j-msg',real+' already joined. Ask Mr. Mariana if that’s wrong.','bad');
+    const [me,other]=await Promise.all([db.child('roster/'+id).get(),db.child('roster/'+fk).get()]);
+    if(!me.exists())return msg('j-msg','That name isn’t on the class list. Check the spelling of your first name.','bad');
+    if(other.exists())return msg('j-msg','That’s a real name in our class. Pick something else.','bad');
+    const real=me.val();
+    try{await db.update({['secret/'+id]:{real,fake,fk},['links/'+fk]:id,['names/'+fk]:fake})}
+    catch(err){return msg('j-msg',real+' already joined. Ask Mr. Mariana if that’s wrong.','bad')}
     $('j-form').reset();msg('j-msg','');$('j-panel').hidden=true;$('j-done').hidden=false;
   }catch(err){msg('j-msg','Couldn’t save. Check the connection and try again.','bad')}
+  finally{btn.disabled=false}
 });
-$('j-next').addEventListener('click',()=>{$('j-done').hidden=true;$('j-panel').hidden=false;renderJoin()});
+$('j-next').addEventListener('click',()=>{$('j-done').hidden=true;$('j-panel').hidden=false});
 
 /* BOARD */
 function renderBoard(){
-  const groups=FAM.map(f=>({f,all:players.filter(p=>p.fam===f[0])})).filter(g=>g.all.length>1||g.all.some(p=>p.cap));
-  $('b-fams').innerHTML=groups.map(({f,all})=>{const shown=all.filter(p=>p.cap).sort((a,b)=>abc(a.fake,b.fake)),hidden=all.length-shown.length;
-    return `<div class="fam" style="--c:${f[2]}"><div class="fam-h">${f[1]} family<small>${all.length} member${all.length===1?'':'s'}</small></div><div class="fam-b">${shown.map(p=>`<span class="ftag"><span class="hex"></span>${esc(p.fake)}</span>`).join('')}${hidden?`<span class="fam-q">+ ${hidden} still a mystery</span>`:''}</div></div>`}).join('');
+  const all=Object.entries(names),shown=new Set();
+  const groups=FAM.map(f=>({f,g:fams[f[0]]})).filter(x=>x.g&&(x.g.n>1||x.g.shown));
+  $('b-fams').innerHTML=groups.map(({f,g})=>{const ks=Object.keys(g.shown||{}).filter(k=>names[k]),hidden=g.n-ks.length;ks.forEach(k=>shown.add(k));
+    return `<div class="fam" style="--c:${f[2]}"><div class="fam-h">${f[1]} family<small>${g.n} member${g.n===1?'':'s'}</small></div><div class="fam-b">${ks.map(k=>names[k]).sort(abc).map(n=>`<span class="ftag"><span class="hex"></span>${esc(n)}</span>`).join('')}${hidden>0?`<span class="fam-q">+ ${hidden} still a mystery</span>`:''}</div></div>`}).join('');
   $('b-fams').hidden=!groups.length;
   $('b-title').textContent=groups.length?'Still a mystery':'Made-up names';
-  const list=players.filter(p=>!(p.cap&&famOf(p.fam))).map(p=>p.fake).sort(abc);
-  $('b-grid').innerHTML=list.map(n=>`<div class="tile"><span class="hex"></span>${esc(n)}</div>`).join('');
-  $('b-empty').hidden=list.length>0||players.length>0;
-  $('b-count').textContent=cfg.roster.length?`${players.length} of ${cfg.roster.length} joined`:`${players.length} joined`;
+  $('b-grid').innerHTML=all.filter(([k])=>!shown.has(k)).map(x=>x[1]).sort(abc).map(n=>`<div class="tile"><span class="hex"></span>${esc(n)}</div>`).join('');
+  $('b-empty').hidden=all.length>0;
+  $('b-count').textContent=count?`${all.length} of ${count} joined`:`${all.length} joined`;
 }
 
 /* TEACHER */
-function lock(){unlocked=false;$('v-open').hidden=true;$('v-locked').hidden=false;$('v-pin').value='';$('g-res').hidden=true;$('g-cap').hidden=true}
-function tryUnlock(){if($('v-pin').value===String(cfg.pin||'1234')){unlocked=true;$('v-locked').hidden=true;$('v-open').hidden=false;$('v-lmsg').textContent='';renderVerify()}else $('v-lmsg').textContent='Wrong PIN.'}
-$('v-unlock').addEventListener('click',tryUnlock);
-$('v-pin').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock()});
-$('v-lock').addEventListener('click',lock);
+function lock(){unlocked=false;subs.forEach(f=>f());subs=[];players=[];cfg={roster:[]};rosterReady=false;rosterDirty=false;
+  ['k-body','m-list','g-fake','g-real','g-by'].forEach(id=>$(id).innerHTML='');$('s-roster').value='';
+  $('v-open').hidden=true;$('v-locked').hidden=false;$('g-res').hidden=true;$('g-cap').hidden=true}
+function listen(path,fn){const ref=db.child(path),cb=ref.on('value',s=>fn(s.val()||{}),denied);subs.push(()=>ref.off('value',cb))}
+function denied(){if(!subs.length)return;const who=auth.currentUser&&auth.currentUser.email;lock();$('v-lmsg').textContent=`${who||'This account'} can’t run the game. Use the right Google account, or check the database rules.`;auth.signOut()}
+function open_(){
+  $('v-lmsg').textContent='';
+  listen('secret',v=>{unlocked=true;$('v-locked').hidden=true;$('v-open').hidden=location.hash!=='#verify';players=Object.entries(v).map(([id,x])=>({id,real:x.real,fake:x.fake,fk:x.fk,fam:x.fam||'',cap:!!x.cap}));renderVerify()});
+  listen('roster',v=>{cfg.roster=Object.values(v).sort(abc);rosterReady=true;renderVerify()});
+}
+$('v-unlock').addEventListener('click',()=>{
+  if(!auth)return;$('v-lmsg').textContent='';
+  const g=new firebase.auth.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});
+  auth.signInWithPopup(g).catch(e=>{if(!/popup-closed|cancelled/.test(e.code))$('v-lmsg').textContent='Couldn’t sign in ('+e.code+').'});
+});
+$('v-lock').addEventListener('click',()=>{lock();auth.signOut()});
 
 function renderVerify(){
   if(!unlocked)return;
@@ -277,40 +290,41 @@ $('g-move').addEventListener('click',async()=>{
   if(g.id===c.id)return;
   let fam=famOf(g.fam)?g.fam:freeColor();
   if(!fam){$('g-res').textContent='All 10 family colors are in use. Clear an empty family first.';return}
-  const up={};up[`players/${g.id}/fam`]=fam;up[`players/${c.id}/fam`]=fam;up[`players/${c.id}/cap`]=true;
-  if($('g-whole').checked&&famOf(c.fam)&&c.fam!==fam)players.filter(p=>p.fam===c.fam&&p.id!==c.id).forEach(p=>up[`players/${p.id}/fam`]=fam);
-  try{await db.update(up);$('g-cap').hidden=true;$('g-res').textContent=`${c.real} joined the ${famOf(fam)[1]} family`;$('g-fake').value='';$('g-real').value=''}catch(e){$('g-res').textContent='Couldn’t save. Try again.'}
+  const up={};up[`secret/${g.id}/fam`]=fam;up[`secret/${c.id}/fam`]=fam;up[`secret/${c.id}/cap`]=true;
+  if($('g-whole').checked&&famOf(c.fam)&&c.fam!==fam)players.filter(p=>p.fam===c.fam&&p.id!==c.id).forEach(p=>up[`secret/${p.id}/fam`]=fam);
+  try{await commit(up);$('g-cap').hidden=true;$('g-res').textContent=`${c.real} joined the ${famOf(fam)[1]} family`;$('g-fake').value='';$('g-real').value=''}catch(e){$('g-res').textContent='Couldn’t save. Try again.'}
 });
+const oops=()=>{renderVerify();msg('s-msg','Couldn’t save that change. Try again.','bad')};
 $('k-body').addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.fam)db.child('players/'+t.dataset.fam+'/fam').set(t.value||null);
-  if(t.dataset.cap)db.child('players/'+t.dataset.cap+'/cap').set(t.checked||null);
+  if(t.dataset.fam)commit({['secret/'+t.dataset.fam+'/fam']:t.value||null}).catch(oops);
+  if(t.dataset.cap)commit({['secret/'+t.dataset.cap+'/cap']:t.checked||null}).catch(oops);
 });
-$('k-body').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b)arm(b,()=>db.child('players/'+b.dataset.del).remove())});
+$('k-body').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b)arm(b,()=>{const p=byId(b.dataset.del);if(p)commit(removal(p)).catch(oops)})});
 
-async function saveCfg(next,okText){
-  if(!db||!cfgReady)return msg('s-msg','Still loading settings. Try again in a moment.','bad');
-  try{await db.child('config').set({pin:String(cfg.pin||'1234'),roster:cfg.roster,...next});msg('s-msg',okText,'ok')}catch(e){msg('s-msg','Couldn’t save settings.','bad')}
-}
 $('s-roster').addEventListener('input',()=>rosterDirty=true);
 $('s-save').addEventListener('click',async()=>{
-  const seen=new Set(),list=$('s-roster').value.split('\n').map(clean).filter(n=>n&&!seen.has(low(n))&&seen.add(low(n)));
-  await saveCfg({roster:list},`Class list saved (${list.length} names).`);rosterDirty=false;
+  if(!rosterReady)return msg('s-msg','Still loading. Try again in a moment.','bad');
+  const list={};$('s-roster').value.split('\n').map(clean).filter(Boolean).forEach(n=>{if(!list[key(n)])list[key(n)]=n});
+  const n=Object.keys(list).length;
+  try{await db.update({roster:list,count:n});rosterDirty=false;msg('s-msg',`Class list saved (${n} names).`,'ok');renderVerify()}catch(e){msg('s-msg','Couldn’t save the class list.','bad')}
 });
-$('s-pinbtn').addEventListener('click',()=>{const p=clean($('s-pin').value);if(p.length<4)return msg('s-msg','Use at least 4 characters.','bad');saveCfg({pin:p},'PIN changed.');$('s-pin').value=''});
-$('s-clearfam').addEventListener('click',e=>arm(e.currentTarget,async()=>{const up={};players.forEach(p=>{up[`players/${p.id}/fam`]=null;up[`players/${p.id}/cap`]=null});try{await db.update(up);msg('s-msg','Families cleared. Names kept.','ok')}catch(err){msg('s-msg','Couldn’t clear families.','bad')}}));
-$('s-reset').addEventListener('click',e=>arm(e.currentTarget,async()=>{for(const p of [...players]){try{await db.child('players/'+p.id).remove()}catch(err){}}msg('s-msg','Game reset. All names cleared.','ok')}));
+$('s-clearfam').addEventListener('click',e=>arm(e.currentTarget,async()=>{const up={};players.forEach(p=>{up[`secret/${p.id}/fam`]=null;up[`secret/${p.id}/cap`]=null});try{await commit(up);msg('s-msg','Families cleared. Names kept.','ok')}catch(err){msg('s-msg','Couldn’t clear families.','bad')}}));
+$('s-reset').addEventListener('click',e=>arm(e.currentTarget,async()=>{try{await db.update({secret:null,links:null,names:null,fams:null});msg('s-msg','Game reset. All names cleared.','ok')}catch(err){msg('s-msg','Couldn’t reset the game.','bad')}}));
 
-function renderAll(){renderJoin();renderBoard();renderVerify()}
-renderAll();
+renderBoard();
 
 /* DATA */
 const timer=setTimeout(()=>status('Can’t reach the game data. Check the internet connection, then reload.'),10000);
 try{
   if(!window.FIREBASE_CONFIG||!FIREBASE_CONFIG.databaseURL)throw 0;
   firebase.initializeApp(FIREBASE_CONFIG);
-  db=firebase.database().ref('family');
-  db.child('players').on('value',s=>{clearTimeout(timer);status('');players=Object.entries(s.val()||{}).map(([k,x])=>({id:x.id||k,real:x.real||'',fake:x.fake||'',fam:x.fam||'',cap:!!x.cap})).filter(p=>p.real&&p.fake);renderAll()},()=>status('Couldn’t load players. Check the Firebase database rules.'));
-  db.child('config').on('value',s=>{const x=s.val();if(x)cfg={pin:x.pin||'1234',roster:Array.isArray(x.roster)?x.roster:[]};cfgReady=true;renderAll()});
+  db=firebase.database().ref();auth=firebase.auth();
+  const bad=()=>{clearTimeout(timer);status('Couldn’t load the game. Check the Firebase database rules.')};
+  db.child('names').on('value',s=>{clearTimeout(timer);status('');names=s.val()||{};renderBoard()},bad);
+  db.child('fams').on('value',s=>{fams=s.val()||{};renderBoard()},bad);
+  db.child('count').on('value',s=>{count=s.val()||0;renderBoard()},bad);
+  auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
+  auth.onAuthStateChanged(u=>{if(u){if(!subs.length)open_()}else if(subs.length)lock()});
 }catch(e){clearTimeout(timer);status('Firebase isn’t set up yet. Add your config to config.js.')}
 }
 </script>
