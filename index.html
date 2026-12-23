@@ -384,7 +384,7 @@ function peek(){
   if(own){x.style.setProperty('--c','var(--dim)');x.innerHTML=`<b>Same family</b>Turn is used, nobody moves.${c&&c.real===r?' It is a match, so don’t let on.':''}`;return}
   const ok=c.real===r,old=log.find(e=>!e.ok&&!e.same&&e.fake===c.fake&&e.real===r);
   x.style.setProperty('--c',ok?'var(--ok)':'var(--bad)');
-  x.innerHTML=`<b>${ok?'Right':'Wrong'}</b>${ok?esc(plan(g,c).moved):old?`${esc(old.by)} already guessed this one.`:'Nobody moves.'}`;
+  x.innerHTML=`<b>${ok?'Right':'Wrong'}</b>${ok?esc(plan(g,c).moved):old?`${esc(old.by)} already guessed this one.`:'Nobody moves.'}${c.id===g.id?` Bluff: ${esc(c.fake)} is ${esc(g.real)}’s own made-up name.`:''}`;
 }
 /* Turn log: kept in this browser tab only. */
 let log=[];try{log=JSON.parse(sessionStorage.getItem('family-log'))||[]}catch(e){}
@@ -398,11 +398,11 @@ function renderVerify(){
   const open=g&&!t.over?players.filter(p=>!p.cap&&p.id!==g.id&&!(famOf(g.fam)&&p.fam===g.fam)):[];
   opts($('g-by'),orderNow().filter(byId).map(id=>byId(id).real),'Not started');$('g-by').value=g?g.real:'';
   $('g-skip').textContent=g?'Skip':'Start';$('g-skip').disabled=!players.length||!!t.over;
-  /* Every secret name is listed. Same-family ones can be picked but are labeled and grayed; only the guesser is locked. */
+  /* Every secret name is listed. Same-family ones can be picked but are labeled and grayed; the guesser's own made-up name is allowed as a bluff, and only their real name is locked. */
   const same=p=>g&&famOf(g.fam)&&p.fam===g.fam,sec=g&&!t.over?players.filter(p=>!p.cap):[];
   [['g-fake','fake','Made-up name'],['g-real','real','Real name']].forEach(([id,k,ph])=>{const x=$(id),v=x.value,rank=p=>p.id===g.id?2:same(p)?1:0;
-    x.innerHTML=`<option value="">${ph}</option>`+[...sec].sort((a,b)=>rank(a)-rank(b)||abc(a[k],b[k])).map(p=>p.id===g.id?`<option value="" disabled>${esc(p[k])} (the guesser)</option>`:`<option value="${esc(p[k])}"${same(p)?' style="color:#8a939b"':''}>${esc(p[k])}${same(p)?' (same family)':''}</option>`).join('');
-    if(sec.some(p=>p[k]===v&&p.id!==g.id))x.value=v});
+    x.innerHTML=`<option value="">${ph}</option>`+[...sec].sort((a,b)=>rank(a)-rank(b)||abc(a[k],b[k])).map(p=>p.id===g.id&&k==='fake'?`<option value="${esc(p.fake)}" style="color:#8a939b">${esc(p.fake)} (their own, bluff)</option>`:p.id===g.id?`<option value="" disabled>${esc(p[k])} (the guesser)</option>`:`<option value="${esc(p[k])}"${same(p)?' style="color:#8a939b"':''}>${esc(p[k])}${same(p)?' (same family)':''}</option>`).join('');
+    if(sec.some(p=>p[k]===v&&(k==='fake'||p.id!==g.id)))x.value=v});
   $('g-go').disabled=!open.length;$('g-undo').hidden=!undo;
   const champ=t.over&&players.find(p=>!p.cap);
   $('g-up').textContent=t.over?`${champ?champ.real:''} wins!`:g?`Up now: ${g.real}`:'Ready to start';
