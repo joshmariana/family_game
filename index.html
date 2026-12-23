@@ -124,6 +124,17 @@ nav a[aria-current=page]{background:#3c4750;color:#fff}
 .note{border-radius:6px;padding:14px 20px;margin-bottom:20px;color:#fff;background:var(--c);font:700 clamp(28px,3.6vw,48px)/1.1 Rajdhani,sans-serif}
 .note small{display:block;margin-top:4px;font:600 clamp(20px,2.3vw,30px)/1.2 Rajdhani,sans-serif}
 .ftag.new{background:var(--c);color:#fff;outline:3px solid var(--ink);outline-offset:1px}.ftag.new .hex{background:#fff}
+.turn.belt{display:flex;flex-wrap:nowrap;gap:0;align-items:stretch;background:none;padding:0;border-radius:0;overflow:hidden}
+.turn.belt[hidden]{display:none}
+.bt{--p:20px;flex:1 1 0;min-width:0;margin-left:-12px;padding:10px 14px 10px 32px;display:flex;flex-direction:column;justify-content:center;color:#fff;background:color-mix(in srgb,#56616c calc(100% - var(--i,0)*11%),#aeb7be);clip-path:polygon(0 0,calc(100% - var(--p)) 0,100% 50%,calc(100% - var(--p)) 100%,0 100%,var(--p) 50%);font-size:clamp(19px,2vw,29px)}
+.bt.now{flex:1.7 1 0;margin-left:0;padding-left:22px;background:var(--band);clip-path:polygon(0 0,calc(100% - var(--p)) 0,100% 50%,calc(100% - var(--p)) 100%,0 100%);font-size:clamp(32px,4.4vw,58px)}
+.bt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}
+.turn .bt small{font-size:clamp(14px,1.4vw,19px);color:#e9edf0;opacity:.85}
+@keyframes roll{from{transform:translateX(70px);opacity:.35}}
+.roll .bt{animation:roll .5s ease-out}
+@media(prefers-reduced-motion:reduce){.roll .bt{animation:none}}
+@media(max-width:800px){.bt:nth-child(n+5){display:none}.bt{padding-left:26px;padding-right:12px}}
+@media(max-width:520px){.bt{font-size:16px}.bt:nth-child(n+4){display:none}}
 .turn .top{flex-basis:100%;font-size:clamp(24px,3vw,40px);color:#86a5bb}
 .turn small{font:600 clamp(20px,2.2vw,30px)/1.1 Rajdhani,sans-serif;color:#b4c0c9}
 .fam-q{color:var(--dim);font:600 18px Rajdhani,sans-serif;padding:6px 4px}
@@ -271,6 +282,8 @@ function turnState(list,now,order=orderNow()){
   if(!list.some(p=>p.id===now))now=after(now,list,order);
   if(!now)return t;
   t.now=now;const nx=after(now,list,order);if(nx&&nx!==now)t.next=nx;
+  /* The next five, for the lineup on the board. */
+  t.line=[];for(let id=now;t.line.length<5;){id=after(id,list,order);if(!id||id===now)break;t.line.push(id)}
   if(list.length>1&&famOf(list[0].fam)&&list.every(p=>p.fam===list[0].fam)&&list.filter(p=>!p.cap).length===1){const w=list.find(p=>!p.cap);t.over=w.fam;t.win=w.id;t.fake=w.fake}
   return t}
 /* Most correct guesses; ties share it. */
@@ -321,6 +334,7 @@ $('j-form').addEventListener('submit',async e=>{
 $('j-next').addEventListener('click',()=>{$('j-done').hidden=true;$('j-panel').hidden=false});
 
 /* BOARD */
+let lastUp=null;
 function renderBoard(){
   const all=Object.entries(names),shown=new Set();
   const groups=FAM.map(f=>({f,g:fams[f[0]]})).filter(x=>x.g&&(x.g.n>1||x.g.shown));
@@ -329,7 +343,11 @@ function renderBoard(){
   $('b-fams').hidden=!groups.length;
   const t=fams.turn||{};
   $('b-turn').hidden=!t.now;
-  $('b-turn').innerHTML=t.over?`<span>${esc(nameOf(t.win))} wins!</span><small>Never guessed: ${esc(t.fake)}</small>${topGuessers()?`<div class="top">Top Guesser${/, .*, \d/.test(topGuessers())?'s':''}: ${esc(topGuessers())}</div>`:''}`:`<span>Up now: ${esc(nameOf(t.now))}</span>${t.next?`<small>Next: ${esc(nameOf(t.next))}</small>`:''}`;
+  $('b-turn').innerHTML=t.over?`<span>${esc(nameOf(t.win))} wins!</span><small>Never guessed: ${esc(t.fake)}</small>${topGuessers()?`<div class="top">Top Guesser${/, .*, \d/.test(topGuessers())?'s':''}: ${esc(topGuessers())}</div>`:''}`:`<div class="bt now"><small>Up now</small><span>${esc(nameOf(t.now))}</span></div>`+(t.line?Object.values(t.line):t.next?[t.next]:[]).map((id,i)=>`<div class="bt" style="--i:${i}"><small>${i?i+1:'Next'}</small><span>${esc(nameOf(id))}</span></div>`).join('');
+  $('b-turn').classList.toggle('belt',!t.over);
+  /* Slide the line forward only when the turn moves. */
+  if(t.now&&!t.over&&lastUp&&lastUp!==t.now){const b=$('b-turn');b.classList.remove('roll');void b.offsetWidth;b.classList.add('roll')}
+  lastUp=t.now;
   const n=fams.note;$('b-note').hidden=!n;
   if(n){$('b-note').style.setProperty('--c',n.ok?'#2f7350':'#56616c');$('b-note').innerHTML=`${esc(n.head)}<small>${esc(n.sub)}</small>`}
   $('b-title').textContent=groups.length?'Still a mystery':'Made-up names';
@@ -346,7 +364,7 @@ function listen(path,fn){const ref=db.child(path),cb=ref.on('value',s=>fn(s.val(
 function denied(){if(!subs.length)return;const who=auth.currentUser&&auth.currentUser.email;lock();$('v-lmsg').textContent=`${who||'This account'} can’t run the game. Use the right Google account, or check the database rules.`;auth.signOut()}
 /* Keeps "next up" right when someone joins mid-game. */
 let syncT;
-function sync(){const t=fams.turn||{};if(!unlocked||busy||!t.now)return;const n=turnState(players,t.now);if(n.now!==t.now||n.next!==t.next||n.over!==t.over)db.update({'fams/turn':n}).catch(()=>{})}
+function sync(){const t=fams.turn||{};if(!unlocked||busy||!t.now)return;const n=turnState(players,t.now);if(n.now!==t.now||n.next!==t.next||n.line.join()!==Object.values(t.line||{}).join()||n.over!==t.over)db.update({'fams/turn':n}).catch(()=>{})}
 function open_(){
   $('v-lmsg').textContent='';
   listen('secret',v=>{unlocked=true;$('v-locked').hidden=true;$('v-open').hidden=location.hash!=='#verify';players=Object.entries(v).map(([id,x])=>({id,real:x.real,fake:x.fake,fk:x.fk,fam:x.fam||'',cap:!!x.cap}));renderVerify();clearTimeout(syncT);syncT=setTimeout(sync,800)});
